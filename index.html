@@ -1,0 +1,3251 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Outer Rim: A Star Wars Story</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;700&family=Cinzel:wght@700&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        html, body, #root {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden; /* Prevent scrolling on body */
+        }
+        body.game-active {
+            overflow: hidden;
+        }
+        body {
+            font-family: 'Chakra Petch', sans-serif;
+            background-color: #111827; /* bg-gray-900 */
+        }
+        .font-title {
+            font-family: 'Cinzel', serif;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            text-shadow: 3px 3px 4px #000;
+        }
+        .title-outline {
+            text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 4px 4px 8px rgba(0,0,0,0.7);
+        }
+        .custom-scrollbar {
+            scrollbar-width: thin;
+            scrollbar-color: #f59e0b #111827;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1f2937;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #f59e0b; /* Amber */
+            border-radius: 5px;
+            border: 2px solid #1f2937;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background-color: #fbbf24; /* Lighter Amber */
+        }
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 4px solid #f59e0b;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+        .blinking-cursor {
+            animation: blink 1s step-end infinite;
+        }
+        .skip-indicator {
+            position: absolute;
+            bottom: 48px; /* Above the command input */
+            right: 12px;
+            font-size: 0.75rem;
+            color: #6b7280; /* gray-500 */
+            animation: pulse-subtle 2s infinite ease-in-out;
+            pointer-events: none;
+        }
+        .dialogue-main .skip-indicator {
+            bottom: 175px; /* Above the choices */
+        }
+
+        /* --- Game Grid & Buttons --- */
+         .game-grid {
+             display: grid;
+             grid-template-columns: 1fr 1fr;
+             grid-template-rows: 1fr 1fr;
+             height: 100vh;
+             background-color: #030712; /* gray-950 */
+             gap: 0.5rem;
+             padding: 0.5rem;
+        }
+        .grid-quadrant {
+             border-radius: 0.5rem;
+             overflow: hidden;
+        }
+        .game-button {
+            transition: all 0.2s ease-in-out;
+        }
+        .game-button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0, 255, 255, 0.2);
+        }
+        .game-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: translateY(0);
+            box-shadow: none;
+        }
+        .fullscreen-button {
+            position: fixed;
+            top: 1rem;
+            left: 1rem;
+            z-index: 100;
+            background-color: rgba(17, 24, 39, 0.7); /* bg-gray-900 with opacity */
+            border: 1px solid #4b5563; /* gray-600 */
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #9ca3af; /* gray-400 */
+            cursor: pointer;
+        }
+        .fullscreen-button:hover {
+            background-color: rgba(31, 41, 55, 0.9); /* bg-gray-800 with opacity */
+            color: white;
+        }
+
+        /* --- Interactive Panel --- */
+        .interactive-tab-button.active {
+            background-color: #ca8a04; /* yellow-600 */
+            color: white;
+        }
+        .interactive-list-item {
+            padding: 0.5rem 0.75rem;
+            cursor: pointer;
+            border-bottom: 1px solid #374151;
+            transition: background-color 0.2s;
+        }
+        .interactive-list-item:hover {
+            background-color: #374151;
+        }
+        .interactive-list-item.selected {
+            background-color: #4b5563;
+            border-left: 3px solid #f59e0b;
+        }
+       
+        /* --- Command Input & Log --- */
+        #log-history {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding-right: 10px; /* space for scrollbar */
+        }
+        #command-form {
+            display: flex;
+            align-items: center;
+            border-top: 1px solid #374151;
+            padding-top: 8px;
+            margin-top: 8px;
+            flex-shrink: 0;
+        }
+        #command-input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #fde047; /* yellow-300 */
+            width: 100%;
+            font-family: 'Chakra Petch', sans-serif;
+            font-size: 1rem;
+        }
+
+        /* --- Dialogue Modal --- */
+        .dialogue-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(0,0,0,0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 60;
+            animation: fadeIn 0.3s ease-out;
+        }
+        .dialogue-layout-container {
+            display: flex;
+            width: 95%;
+            max-width: 1300px;
+            height: 500px;
+            gap: 1rem;
+            align-items: center;
+            justify-content: center;
+        }
+        .dialogue-log-pane {
+            width: 400px;
+            height: 100%;
+            background-color: #111827;
+            border: 1px solid #4b5563;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .dialogue-log-header {
+            padding: 0.5rem;
+            text-align: center;
+            font-weight: bold;
+            color: #9ca3af;
+            background-color: #1f2937;
+            border-bottom: 1px solid #4b5563;
+            flex-shrink: 0;
+        }
+        #dialogue-log-content {
+            flex-grow: 1;
+            padding: 0.75rem;
+            overflow-y: auto;
+            font-size: 0.8rem;
+        }
+        .dialogue-modal-content {
+            background-color: #1f2937;
+            border: 2px solid #60a5fa; /* blue-400 */
+            border-radius: 8px;
+            width: 100%;
+            max-width: 900px;
+            height: 100%;
+            box-shadow: 0 0 30px rgba(96, 165, 250, 0.4);
+            display: flex;
+            overflow: hidden;
+        }
+        .dialogue-portrait-container {
+            width: 300px;
+            flex-shrink: 0;
+            background-color: #111827;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-right: 2px solid #60a5fa;
+        }
+        .dialogue-portrait-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .dialogue-main {
+            flex-grow: 1;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        #dialogue-npc-text {
+            flex-grow: 1;
+            overflow-y: auto;
+            font-size: 1.1rem;
+        }
+        #dialogue-choices {
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid #374151;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        .dialogue-choice-button {
+            background-color: #374151;
+            padding: 0.75rem;
+            border-radius: 4px;
+            text-align: left;
+            transition: background-color 0.2s;
+            cursor: pointer;
+            width: 100%;
+            border: none;
+            color: #e5e7eb; /* gray-200 */
+        }
+        .dialogue-choice-button:hover {
+            background-color: #4b5563;
+        }
+       
+        /* --- Combat Modal Styles --- */
+        .combat-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(0,0,0,0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 40;
+            animation: fadeIn 0.5s ease-out;
+        }
+        .combat-modal-content {
+            position: relative;
+            width: 95%;
+            max-width: 800px;
+            height: 450px;
+            background-color: #111827;
+            border: 2px solid #ef4444; /* red-500 */
+            box-shadow: 0 0 30px rgba(239, 68, 68, 0.4);
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .combat-log-container {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: 45%;
+            height: 60%;
+            background-color: rgba(0,0,0,0.6);
+            border: 1px solid #4b5563;
+            border-radius: 6px;
+            padding: 8px;
+            color: #d1d5db; /* gray-300 */
+            font-size: 0.8rem;
+            overflow-y: auto;
+            z-index: 3;
+        }
+        .combat-action-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 80px;
+            background-color: rgba(17, 24, 39, 0.9); /* bg-gray-900 with opacity */
+            border-top: 2px solid #ef4444;
+            z-index: 4;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 1rem;
+            padding: 0 1rem;
+        }
+        .combat-status-display {
+            position: absolute;
+            z-index: 3;
+            background-color: rgba(0,0,0,0.7);
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid #4b5563; /* gray-600 */
+            min-width: 200px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+            transition: box-shadow 0.2s ease-in-out, transform 0.2s ease-in-out;
+        }
+        .combat-status-display.active-turn {
+            box-shadow: 0 0 15px 5px rgba(251, 191, 36, 0.6); /* Amber glow */
+            transform: scale(1.03);
+        }
+        .combat-status-display.player { bottom: 90px; left: 10px; }
+        .combat-status-display.companion { bottom: 90px; left: 220px; }
+        .combat-status-display.enemy { top: 10px; right: 10px; }
+        
+        .damage-popup {
+            position: absolute;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #ef4444; /* red-500 */
+            text-shadow: 1px 1px 2px #000;
+            animation: moveUpAndFade 1.5s forwards;
+            pointer-events: none;
+        }
+        .screen-flash {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: white;
+            opacity: 0;
+            z-index: 100;
+            pointer-events: none;
+            animation: flash 0.4s ease-out;
+        }
+        
+        /* --- Vendor Modal Styles --- */
+        .vendor-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(0,0,0,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            animation: fadeIn 0.3s ease-out;
+        }
+        .vendor-modal-content {
+            width: 95%; max-width: 900px; height: 600px;
+            background-color: #1f2937;
+            border: 2px solid #f59e0b;
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(245, 158, 11, 0.3);
+            display: flex; flex-direction: column;
+            overflow: hidden; position: relative;
+        }
+        .vendor-header {
+            position: relative; padding: 1rem;
+            border-bottom: 2px solid #f59e0b;
+            background: linear-gradient(to bottom, rgba(17, 24, 39, 0.9), rgba(17, 24, 39, 0.7));
+            text-align: center;
+        }
+        .vendor-main { position: relative; flex-grow: 1; display: flex; min-height: 0; }
+        .vendor-item-list { width: 40%; border-right: 1px solid #4b5563; display: flex; flex-direction: column; }
+        .vendor-item-detail { width: 60%; padding: 1rem; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .vendor-tabs { display: flex; border-bottom: 1px solid #4b5563; }
+        .vendor-tab { flex-grow: 1; padding: 0.75rem 0; text-align: center; background-color: #374151; cursor: pointer; border-bottom: 3px solid transparent; }
+        .vendor-tab.active { background-color: #1f2937; color: #f59e0b; border-bottom-color: #f59e0b; }
+        .vendor-item-list-content { flex-grow: 1; overflow-y: auto; }
+        .vendor-item-entry { padding: 0.75rem; cursor: pointer; border-bottom: 1px solid #374151; display: flex; justify-content: space-between; }
+        .vendor-item-entry:hover, .vendor-item-entry.selected { background-color: #4b5563; }
+        .vendor-item-entry.cant-afford { color: #9ca3af; cursor: not-allowed; }
+        
+         /* --- Sabacc Modal Styles --- */
+        .sabacc-modal-backdrop {
+            position: fixed; inset: 0;
+            background-color: rgba(0,0,0,0.7);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 50; animation: fadeIn 0.3s ease-out;
+        }
+        .sabacc-modal-content {
+            background: radial-gradient(ellipse at center, #6b4f3b 0%, #4a3627 100%);
+            border: 2px solid #b99573;
+            border-radius: 30% / 50%;
+            padding: 24px; width: 95%; max-width: 700px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 0 15px rgba(0,0,0,0.5);
+            color: #dad7cd; display: flex; flex-direction: column; gap: 1rem;
+        }
+        .sabacc-hand-area { display: flex; justify-content: center; gap: 10px; height: 90px; position: relative; }
+        .sabacc-card {
+            width: 64px; height: 74px; background-color: #3d4551; border: 1px solid #9ca3af;
+            color: #fff; clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 1.5rem; font-family: 'Orbitron', sans-serif;
+            text-shadow: 1px 1px 2px #000;
+        }
+        .sabacc-card.hidden {
+             background-color: #9a2a2a;
+        }
+
+        /* --- HoloNet Modal Styles --- */
+        .holonet-modal-backdrop {
+            position: fixed; inset: 0;
+            background-color: rgba(0,0,0,0.7);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 50; animation: fadeIn 0.3s ease-out;
+        }
+        .holonet-modal-content {
+            width: 95%; max-width: 900px; height: 600px;
+            background-color: #0c1421; border: 2px solid #0ea5e9;
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(14, 165, 233, 0.4), inset 0 0 15px rgba(14, 165, 233, 0.2);
+            display: flex; flex-direction: column; overflow: hidden;
+            font-family: 'Orbitron', sans-serif;
+        }
+        .holonet-header {
+            padding: 1rem; border-bottom: 2px solid #0ea5e9;
+            background: linear-gradient(to bottom, rgba(12, 74, 110, 0.9), rgba(3, 7, 18, 0.8));
+            text-align: center; position: relative;
+        }
+        .holonet-main { flex-grow: 1; display: flex; min-height: 0; }
+        .holonet-story-list { width: 40%; border-right: 1px solid #0c4a6e; overflow-y: auto; background-color: rgba(3, 7, 18, 0.5); }
+        .holonet-story-detail { width: 60%; padding: 1.5rem; overflow-y: auto; color: #bae6fd; }
+        .holonet-story-entry { padding: 1rem; cursor: pointer; border-bottom: 1px solid #0c4a6e; transition: background-color 0.2s; }
+        .holonet-story-entry:hover, .holonet-story-entry.selected { background-color: #075985; }
+
+        /* --- Character Creator --- */
+        .creator-choice-box {
+            background-color: #1f2937; /* gray-800 */
+            border: 2px solid #374151; /* gray-700 */
+            padding: 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        .creator-choice-box:hover {
+            border-color: #f59e0b; /* amber-500 */
+            transform: translateY(-3px);
+        }
+        .creator-choice-box.selected {
+            border-color: #60a5fa; /* blue-400 */
+            box-shadow: 0 0 15px rgba(96, 165, 250, 0.5);
+            background-color: #374151;
+        }
+        .bonus-display {
+            margin-top: auto;
+            padding-top: 0.5rem;
+            border-top: 1px solid #4b5563;
+        }
+        
+        .mobile-only {
+            display: none;
+        }
+
+        /* --- Mobile Responsive Styles --- */
+        @media (max-width: 1024px) { /* Wider breakpoint for dialogue log pane */
+            .dialogue-log-pane {
+                display: none;
+            }
+            .dialogue-layout-container {
+                width: 95%;
+                max-width: 900px;
+                height: auto;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            #welcome-container {
+                justify-content: center;
+                padding: 2vh 1rem;
+            }
+            #welcome-container .max-w-3xl {
+                padding: 0;
+            }
+            #welcome-container h2 {
+                font-size: 1.5rem;
+                margin-bottom: 0.5rem;
+            }
+            #welcome-container p {
+                font-size: 0.875rem;
+                margin-bottom: 0.5rem;
+            }
+            #welcome-container .border-t.border-b {
+                margin: 0.75rem 0;
+                padding: 0.75rem 0;
+            }
+            #welcome-container .text-sm.mt-8 {
+                margin-top: 1rem;
+            }
+             #mode-selection-container {
+                padding: 1rem;
+                justify-content: flex-start;
+                padding-top: 3vh;
+            }
+            #mode-selection-container h1 { font-size: 1.5rem !important; margin-bottom: 0.75rem !important; }
+            #mode-selection-container p { font-size: 0.875rem !important; margin-bottom: 1rem !important; }
+            #mode-selection-container .grid { display: block; }
+            #mode-selection-container .grid > div { margin-bottom: 1rem; }
+            #mode-selection-container .p-6 { padding: 1rem; }
+            #mode-selection-container .gap-8 { gap: 1rem; }
+            #mode-selection-container .mb-4 { margin-bottom: 0.5rem; }
+            #mode-selection-container #api-key-input { font-size: 1rem; }
+            #mode-selection-container .min-h-\[72px\] { min-height: initial; }
+            
+            /* Character Creator Mobile */
+            div[class*="p-4"][class*="md:p-8"] { padding: 1rem; }
+            h1[class*="text-5xl"][class*="font-title"] { 
+                font-size: 1.5rem !important;
+                margin-bottom: 0.75rem !important;
+            }
+            .creator-choice-box {
+                padding: 0.5rem;
+            }
+            .creator-choice-box h3 {
+                font-size: 1rem;
+            }
+            .creator-choice-box p, .creator-choice-box .bonus-display {
+                font-size: 0.8rem;
+            }
+            .grid[class*="gap-6"] {
+                gap: 0.5rem;
+            }
+            div[class*="mt-8"][class*="pt-6"] {
+                margin-top: 1rem;
+                padding-top: 1rem;
+            }
+            #creator-back-btn, #creator-next-btn {
+                padding: 0.75rem 1rem;
+                font-size: 0.9rem;
+            }
+
+
+            .desktop-only {
+                display: none !important;
+            }
+            .mobile-only {
+                display: block; /* Use block instead of flex to let child elements control their own display */
+            }
+            .game-grid {
+                display: flex;
+                flex-direction: column;
+                height: 100vh;
+                width: 100vw;
+                padding-bottom: 50px; /* Space for tab bar */
+                box-sizing: border-box;
+                gap: 0;
+                padding: 0;
+            }
+            .grid-quadrant {
+                border-radius: 0;
+            }
+            #location-image {
+                height: 35%;
+                flex-shrink: 0;
+            }
+            .game-grid > .grid-quadrant:not(:first-child) {
+                display: none; /* Hide all content panels by default */
+                flex-grow: 1;
+                min-height: 0;
+            }
+            
+            #character-sheet {
+                justify-content: flex-start;
+            }
+            #character-sheet > div {
+                 width: 100%;
+            }
+
+            .game-grid.show-log > .grid-quadrant:nth-child(3),
+            .game-grid.show-character > #character-sheet,
+            .game-grid.show-interactive > #interactive-panel {
+                display: flex !important;
+            }
+            
+            #log-history {
+                flex-grow: 0; /* Prevents log from pushing actions to the bottom */
+            }
+
+            #command-form {
+                display: none;
+            }
+            .mobile-tab-bar {
+                display: flex;
+                flex-shrink: 0;
+                background-color: #111827;
+                border-top: 1px solid #374151;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                z-index: 10;
+                height: 50px;
+            }
+            .mobile-tab-button {
+                flex-grow: 1;
+                padding: 0.75rem 0.25rem;
+                font-size: 0.75rem;
+                text-align: center;
+                background: none;
+                border: none;
+                color: #9ca3af;
+                border-top: 3px solid transparent;
+                transition: background-color 0.2s;
+            }
+            .mobile-tab-button.active {
+                color: #f59e0b;
+                border-top-color: #f59e0b;
+            }
+
+            #mobile-action-bar {
+                display: none; /* Hidden by default */
+                flex-shrink: 0;
+                padding: 0.75rem;
+                border-top: 1px solid #374151;
+                background-color: #111827;
+                flex-direction: column;
+                gap: 0.5rem;
+                max-height: 200px;
+                overflow-y: auto;
+            }
+            #mobile-action-bar.visible {
+                display: flex; /* Shown via JS by adding this class */
+            }
+            #mobile-action-bar::-webkit-scrollbar {
+                display: none;
+            }
+            .tappable-action-button {
+                width: 100%;
+                background-color: #374151;
+                color: #e5e7eb;
+                padding: 0.75rem;
+                border-radius: 4px;
+                text-align: left;
+                font-size: 0.9rem;
+                border: none;
+            }
+
+            .tappable-action-button.quest {
+                color: #fde047; /* yellow-300 */
+                font-weight: bold;
+            }
+
+            /* Dialogue Modal Mobile */
+            .dialogue-modal-content {
+                flex-direction: column;
+                height: auto;
+                max-height: 90vh;
+                width: 95%;
+            }
+            .dialogue-portrait-container {
+                width: 100%;
+                height: 180px;
+                flex-shrink: 0;
+                border-right: none;
+                border-bottom: 2px solid #60a5fa;
+            }
+            .dialogue-main {
+                width: 100%;
+                flex-grow: 1;
+                min-height: 0; /* Allows children to scroll properly */
+                padding: 1rem;
+            }
+            #dialogue-choices {
+                max-height: 120px;
+            }
+        }
+
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes blink {
+            from, to { color: transparent; }
+            50% { color: inherit; }
+        }
+        .animate-fade-in {
+            animation: fadeIn 1s ease-in-out;
+        }
+        @keyframes textFadeIn {
+            0% { opacity: 0; }
+            40% { opacity: 0; }
+            100% { opacity: 1; }
+        }
+        .cutscene-text-fade {
+            animation: textFadeIn 2.5s ease-in-out forwards;
+        }
+        @keyframes moveUpAndFade {
+            0% {
+                transform: translateY(0) scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-50px) scale(1.2);
+                opacity: 0;
+            }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { translateX(-5px); }
+        }
+        .shake-animation {
+            animation-name: shake;
+        }
+        @keyframes flash {
+            0% { opacity: 0.7; }
+            100% { opacity: 0; }
+        }
+        .level-up-button-glow {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 0 15px rgba(251, 191, 36, 0.6);
+            }
+            50% {
+                box-shadow: 0 0 30px rgba(251, 191, 36, 1);
+            }
+        }
+        @keyframes pulse-subtle {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+    </style>
+
+<link rel="stylesheet" href="/index.css">
+</head>
+<body class="bg-gray-900 text-gray-200">
+    <div id="root"></div>
+    <script id="embedded-save-data" type="application/json"></script>
+    
+    <script type="module">
+        // --- GAME DATA (Consolidated) ---
+        const AllStats = ['S', 'P', 'E', 'C', 'I', 'A', 'L'];
+        const getRandomElement = (arr) => arr[Math.floor(Math.random() * arr.length)];
+        const nameData = {
+            first: ["Kael", "Jax", "Zane", "Rylo", "Dash", "Talon", "Corran", "Fenn", "Jyn", "Kyra", "Saren", "Vette", "Mara", "Ayla", "Shay"],
+            last: ["Vorr", "Stark", "Rendar", "Ordo", "Kenobi", "Shan", "Rook", "Shysa", "Erso", "Nym", "Kestis", "Zol", "Jade", "Ayla", "Vizla"]
+        };
+        const gameTips = [
+            "S.P.E.C.I.A.L. stats are key to unlocking unique dialogue options and succeeding in skill checks.", "Always carry a Medpac. You never know when a deal will go sour on the Outer Rim.", "Talk to everyone. Wretched hives of scum and villainy are also hives of information.", "Check a vendor's inventory carefully. Sometimes they have rare parts or powerful weapon mods.", "Your background and faction choices can open up unique opportunities and dialogue.", "Don't be afraid to flee from a fight you can't win. Discretion is the better part of valor.", "A high Charisma can often get you out of trouble that a blaster can't.", "Remember to spend your attribute points when you level up to grow stronger!", "Exploring side areas can lead to valuable loot and interesting side quests.", "Some places and people only come out at night. Try resting at a safehouse to see how the world changes."
+        ];
+        const cutscene = [
+            { text: "The year is 2 BBY. The Galactic Civil War rages. The iron fist of the Empire grips the galaxy, but sparks of rebellion are igniting in the darkest corners.", imageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/cutscene_1.png" }, { text: "On the forgotten desert world of Tatooine, in the wretched hive of Mos Eisley, your story begins...", imageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/cutscene_2.png" }, { text: "You carry a secret—a datapad with encrypted information that could change the fate of the galaxy. But the memory of how you got it is a fractured nightmare.", imageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/cutscene_3.png" }, { text: "You must find a way to unlock its secrets before the Empire finds you. It all begins here.", imageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/cutscene_4.png" }, { text: '', isTitleSlide: true, imageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/cutscene_5.png" }
+        ];
+        const specialNames = { S: "Strength", P: "Perception", E: "Endurance", C: "Charisma", I: "Intelligence", A: "Agility", L: "Luck" };
+        const classes = {
+            bounty_hunter: { name: 'Bounty Hunter', description: 'A skilled tracker and warrior, adept with various weapons and gadgets. Feared and respected across the galaxy.', statBonuses: { P: 2, A: 1 }, startItem: 'blaster_pistol' }, scoundrel: { name: 'Scoundrel', description: 'A charming rogue who lives by their wits and a fast trigger finger. Excels at talking their way in or out of trouble.', statBonuses: { C: 2, L: 1 }, startItem: 'credits_pouch' }, force_sensitive: { name: 'Force-Sensitive Exile', description: 'Hiding from the Empire, you possess a rare connection to the Force, granting you abilities others can only dream of.', statBonuses: { I: 2, E: 1 }, startItem: 'training_lightsaber' }
+        };
+        const backgrounds = {
+            imperial_defector: { name: 'Imperial Defector', description: 'You saw the truth behind the Empire\'s order and escaped. Your knowledge of their protocols is a valuable, and dangerous, asset.', bonus: { type: 'stat', stat: 'I', value: 1 } }, corporate_drone: { name: 'Corporate Drone', description: 'You were a cog in the machine of a powerful corporation. You know how to navigate bureaucracy and grease the right palms.', bonus: { type: 'credits', value: 150 } }, wasteland_scavenger: { name: 'Wasteland Scavenger', description: 'You grew up sifting through the galaxy\'s garbage. You can find value where others only see junk.', bonus: { type: 'stat', stat: 'L', value: 1 } }
+        };
+        const subclasses = {
+            bounty_hunter: { marksman: { name: 'Marksman', description: 'Focuses on precision and ranged superiority.', bonus: { P: 1 } }, gadgeteer: { name: 'Gadgeteer', description: 'Uses technology and explosives to control the battlefield.', bonus: { I: 1 } } }, scoundrel: { gunslinger: { name: 'Gunslinger', description: 'Relies on speed and a fast trigger finger.', bonus: { A: 1 } }, infiltrator: { name: 'Infiltrator', description: 'Master of stealth and deception.', bonus: { C: 1 } } }, force_sensitive: { sentinel: { name: 'Sentinel', description: 'Balances the Force with practical skills, a guardian of the forgotten.', bonus: { E: 1 } }, consular: { name: 'Consular', description: 'Uses the Force to influence minds and see the unseen.', bonus: { C: 1 } } }
+        };
+        const races = {
+            human: { name: 'Human', description: 'Ubiquitous and adaptable, humans can be found in every corner of the galaxy, in every profession.', bonus: { L: 1 } }, twilek: { name: 'Twi\'lek', description: 'Known for their cunning and grace, Twi\'leks are often found in positions of power or performance, their head-tails (Lekku) aiding in communication.', bonus: { C: 1 } }, zabrak: { name: 'Zabrak', description: 'A proud and resilient species from Iridonia, Zabraks possess a formidable willpower and are known for their independence.', bonus: { E: 1 } }, rodian: { name: 'Rodian', description: 'Hailing from a jungle world, Rodians are natural hunters with large, multifaceted eyes and a reputation for violence.', bonus: { P: 1 } }, mirialan: { name: 'Mirialan', description: 'A deeply spiritual and disciplined species, Mirialans believe their actions in life contribute to their destiny. They are often skilled and focused individuals.', bonus: { I: 1 } }, wookiee: { name: 'Wookiee', description: 'Known for their immense strength and unwavering loyalty, Wookiees are a formidable presence in any fight.', bonus: { S: 1 } }, trandoshan: { name: 'Trandoshan', description: 'A reptilian species of cold-blooded hunters who value strength and the thrill of the hunt above all.', bonus: { E: 1 } }, bothan: { name: 'Bothan', description: 'Masters of espionage and information gathering, the Bothan spynet is legendary. They are naturally cunning and persuasive.', bonus: { C: 1 } }, chiss: { name: 'Chiss', description: 'A calculating and disciplined species from the Unknown Regions, known for their tactical brilliance and piercing red eyes.', bonus: { P: 1 } }, mon_calamari: { name: 'Mon Calamari', description: 'Amphibious and methodical, Mon Calamari are renowned shipbuilders and brilliant military strategists.', bonus: { I: 1 } }
+        };
+        const factions = {
+            empire: { name: 'Galactic Empire', description: 'The ruling power of the galaxy, born from the ashes of the Old Republic. The Empire maintains order through fear and overwhelming military might...', bonus_desc: 'You know how Imperials think, giving you an edge against them.' }, hutt_cartel: { name: 'Hutt Cartel', description: 'A powerful criminal syndicate led by the ancient and gluttonous Hutts... a shadow government that even the Empire hesitates to cross.', bonus_desc: 'You understand the convoluted politics of the Hutts, granting a bonus to negotiation.' }, crimson_dawn: { name: 'Crimson Dawn Syndicate', description: 'A ruthless and sophisticated crime syndicate that rose to power during the Clone Wars...', bonus_desc: 'Your history with this crime syndicate gives you a bonus to intimidation checks.' }
+        };
+        const items = {
+            'datapad': { id: 'datapad', name: 'Encrypted Datapad', description: 'A personal datapad, locked with heavy military-grade encryption...', value: 0, type: 'quest' },
+            'bounty_license': { id: 'bounty_license', name: 'Bounty Hunter\'s License', description: 'An official license from the Bounty Hunters\' Guild...', value: 1000, type: 'quest' },
+            'jawa_juice': { id: 'jawa_juice', name: 'Jawa Juice', description: 'A foul-smelling, but reportedly potent, beverage popular in the Outer Rim...', value: 10, type: 'consumable' },
+            'vex_intel': { id: 'vex_intel', name: 'Vex\'s Info Shard', description: 'A small, encrypted data shard containing information about hidden smuggling routes.', value: 1500, type: 'quest' },
+            'imperial_code_cylinder': { id: 'imperial_code_cylinder', name: 'Imperial Code Cylinder', description: 'A senior officer\'s code cylinder. The data is heavily fragmented...', value: 0, type: 'quest' },
+            'credits_pouch': { id: 'credits_pouch', name: 'Pouch of Credits', description: 'A small boost to your starting funds...', value: 250, type: 'currency' },
+            'blaster_pistol': { id: 'blaster_pistol', name: 'Blaster Pistol (DL-18)', description: 'A reliable, standard-issue DL-18 sidearm.', value: 250, type: 'weapon', slot: 'weapon', damage: 5, bonus: { S: 1 } },
+            'training_lightsaber': { id: 'training_lightsaber', name: 'Training Lightsaber', description: 'A low-powered lightsaber, used by Jedi Initiates...', value: 100, type: 'weapon', slot: 'weapon', damage: 4, bonus: { A: 1 } },
+            'vibroknife': { id: 'vibroknife', name: 'Vibroknife', description: 'A standard-issue combat knife that uses ultrasonic vibrations...', value: 150, type: 'weapon', slot: 'weapon', damage: 3, bonus: { S: 2 } },
+            'heavy_blaster_pistol': { id: 'heavy_blaster_pistol', name: 'Heavy Blaster (DL-44)', description: 'A powerful and famously reliable blaster pistol...', value: 750, type: 'weapon', slot: 'weapon', damage: 8, bonus: { S: 3 } },
+            'scavenged_armor_jacket': { id: 'scavenged_armor_jacket', name: 'Scavenged Armor Jacket', description: 'A worn leather jacket reinforced with scavenged plastoid plates.', value: 200, type: 'armor', slot: 'armor', bonus: { defense: 1 } },
+            'bounty_hunter_armor': { id: 'bounty_hunter_armor', name: 'Bounty Hunter Armor', description: 'A set of durasteel armor plating worn over a flight suit.', value: 1200, type: 'armor', slot: 'armor', bonus: { defense: 3 } },
+            'macrobinoculars': { id: 'macrobinoculars', name: 'Macrobinoculars', description: 'A pair of high-powered binoculars with multiple vision modes...', value: 300, type: 'gear', slot: 'gear', bonus: { P: 1 } },
+            'jetpack_booster': { id: 'jetpack_booster', name: 'Jetpack Booster', description: 'A small, single-use rocket booster that can provide a short burst of flight.', value: 500, type: 'gear', slot: 'gear', bonus: { A: 1 } },
+            'medpac': { id: 'medpac', name: 'Medpac', description: 'A single-use medical kit... Heals 25 HP.', value: 50, type: 'consumable', effect: { type: 'heal', amount: 25 } },
+            'stimpak': { id: 'stimpak', name: 'Stimpak', description: 'A military-grade stimulant... Increases Strength by 2 for one fight.', value: 100, type: 'consumable', effect: { type: 'buff', stat: 'S', amount: 2, duration: 'combat' } },
+            'combat_adrenal': { id: 'combat_adrenal', name: 'Combat Adrenal', description: 'A potent chemical cocktail... Increases Agility by 2 for one fight.', value: 100, type: 'consumable', effect: { type: 'buff', stat: 'A', amount: 2, duration: 'combat' } },
+            'bacta_shot': { id: 'bacta_shot', name: 'Bacta Shot', description: 'A concentrated injection of pure bacta... Heals 75 HP.', value: 200, type: 'consumable', effect: { type: 'heal', amount: 75 } },
+            'thermal_detonator': { id: 'thermal_detonator', name: 'Thermal Detonator', description: 'A highly illegal and extremely powerful grenade... Deals significant damage.', value: 400, type: 'consumable', effect: { type: 'damage', amount: 50 } },
+            'repair_kit': { id: 'repair_kit', name: 'Repair Kit', description: 'A set of tools for repairing droids and machinery.', value: 120, type: 'consumable' },
+            'ration_pack': { id: 'ration_pack', name: 'Ration Pack', description: 'A bland but nutritious meal pack...', value: 15, type: 'consumable' },
+            'spice_vial': { id: 'spice_vial', name: 'Vial of Ryll Spice', description: 'A small vial containing refined Ryll spice from Ryloth...', value: 250, type: 'consumable' },
+            'roasted_porg_leg': { id: 'roasted_porg_leg', name: 'Roasted Porg Leg', description: 'Greasy, but filling... Heals 15 HP.', value: 25, type: 'consumable', effect: { type: 'heal', amount: 15 } },
+            'blue_milk_canteen': { id: 'blue_milk_canteen', name: 'Canteen of Blue Milk', description: 'Cool and refreshing Bantha milk. Heals 30 HP.', value: 40, type: 'consumable', effect: { type: 'heal', amount: 30 } },
+        };
+        const npcs = {
+            'wuher': {
+                id: 'wuher', name: 'Wuher', description: 'The gruff human bartender...', dialogueQuestChecks: [{ questId: 'a_foot_in_the_door', activeNode: 'quest_active', completedNode: 'post_quest' }], dialogue: { 'start': { npcText: "What do you want? We don't serve droids... or trouble.", playerChoices: [{ text: "I'm looking for information.", leadsTo: 'information' }, { text: "What's your opinion on the Empire?", leadsTo: 'ask_lore_empire' }, { text: "Just a drink for now.", leadsTo: 'drink' }], reactions: [{ condition: { type: 'playerClass', class: 'scoundrel' }, npcText: "I can smell a scoundrel a parsec away. Don't start anything." }, { condition: { type: 'hasItem', itemId: 'training_lightsaber' }, npcText: "Is that... what I think it is? You'd better keep that hidden." }] }, 'ask_lore_empire': { npcText: "The Empire? They're a blaster burn on the backside of the galaxy...", playerChoices: [{ text: "I need some information.", leadsTo: 'information' }, { text: "I'll take a drink.", leadsTo: 'drink' }, { text: "[Leave] Nevermind.", leadsTo: 'end' }] }, 'drink': { npcText: "Fine. One Corellian Ale. Now stop staring and drink up.", playerChoices: [{ text: "Actually, I need some information.", leadsTo: 'information' }, { text: "[Leave] Thanks for the drink.", leadsTo: 'end' }] }, 'information': { npcText: "Information costs. I'm thirsty... I could really go for some of that Jawa Juice from the bazaar.", playerChoices: [{ text: "I'll get your juice.", action: { type: 'startQuest', questId: 'a_foot_in_the_door' }, leadsTo: 'quest_accepted' }, { text: "[Leave] I'm not an errand runner.", leadsTo: 'end' }] }, 'quest_accepted': { npcText: "Good. Don't take too long.", playerChoices: [{ text: "[Leave] I'll be back soon.", leadsTo: 'end' }] }, 'quest_active': { npcText: "You got my juice yet?", playerChoices: [{ text: "(Give Jawa Juice)", condition: { type: 'hasItem', itemId: 'jawa_juice' }, action: { type: 'multi', actions: [{ type: 'completeQuestStage', questId: 'a_foot_in_the_door', stage: 1 }, { type: 'removeItem', itemId: 'jawa_juice' }] }, leadsTo: 'give_info' }, { text: "[Leave] I'm still working on it.", leadsTo: 'end' }] }, 'give_info': { npcText: "*He downs the juice in one gulp...* Alright, you kept your end. Talk to the Rodian in the corner booth, Greedo.", playerChoices: [{ text: "[Leave] Thanks for the tip.", action: { type: 'addNpc', npcId: 'greedo', locationId: 'mos_eisley_cantina' }, leadsTo: 'end' }] }, 'post_quest': { npcText: "Did you talk to Greedo? Good. Now, unless you're buying, move along.", playerChoices: [{ text: "[Leave] I'm going.", leadsTo: 'end' }] }, 'end': null }
+            },
+            'guild_admin': { id: 'guild_admin', name: 'Guild Administrator', description: 'A stoic, cybernetically-enhanced Twi\'lek sits behind a reinforced desk.', dialogue: { 'start': { npcText: "State your business. This is the Bounty Hunters' Guild...", playerChoices: [{ text: "I'm here for work.", leadsTo: 'check_license' }, { text: "Tell me about the Guild.", leadsTo: 'ask_lore_guild' }, { text: "[Leave] I'll be going.", leadsTo: 'end' }], reactions: [{ condition: { type: 'playerClass', class: 'bounty_hunter' }, npcText: "Another professional. Good. State your business." }] }, 'ask_lore_guild': { npcText: 'We uphold the Creed: "No bounty is worth dying for."...', playerChoices: [{ text: "I'm ready for work.", leadsTo: 'check_license' }, { text: "[Leave] Understood.", leadsTo: 'end' }] }, 'check_license': { npcText: "Let's see your license.", playerChoices: [{ text: "(Show license)", condition: { type: 'hasItem', itemId: 'bounty_license' }, leadsTo: 'has_license' }, { text: "I don't have one.", leadsTo: 'no_license' }] }, 'has_license': { npcText: "Verified. The board is open to you.", playerChoices: [{ text: "[Leave] I won't.", leadsTo: 'end' }] }, 'no_license': { npcText: "Then you have no business with the board. A license costs 1000 credits...", playerChoices: [{ text: "Yes, here are the credits.", condition: { type: 'hasCredits', amount: 1000 }, leadsTo: 'buy_license' }, { text: "I can't afford that right now.", leadsTo: 'end' }] }, 'buy_license': { npcText: "A wise investment. You are now a licensed hunter.", playerChoices: [{ text: "[Leave] Thank you.", action: { type: 'buyItem', itemId: 'bounty_license', cost: 1000 }, leadsTo: 'end' }] }, 'end': null } },
+            'greedo': {
+                id: 'greedo',
+                name: 'Greedo',
+                description: 'A male Rodian with large, black eyes...',
+                dialogueQuestChecks: [{ questId: 'whispers_in_the_wires', stage: 1, node: 'quest_turn_in', activeNode: 'quest_active', completedNode: 'post_quest_complete' }],
+                dialogue: {
+                    'start': {
+                        npcText: "Wuher said you were coming... *Greedo leans in, his voice a nervous whisper.* I hear you're looking for information on some... sensitive hardware. Information like that doesn't come cheap. I need a favor.",
+                        playerChoices: [
+                            { text: "What kind of favor?", leadsTo: 'explain_favor' },
+                            { text: "I'm not in the business of favors.", leadsTo: 'decline_favor' }
+                        ]
+                    },
+                    'explain_favor': {
+                        npcText: "There's a Weequay thug, Teemo. He's been muscling in on my territory, scaring off clients. He operates out of the old swoop garage in the Old Quarter. Get rid of him for me—I don't care how—and the information is yours.",
+                        playerChoices: [
+                            { text: "Consider it done.", action: { type: 'startQuest', questId: 'whispers_in_the_wires' }, leadsTo: 'quest_accepted' },
+                            { text: "Sounds too messy. I'll find another way.", leadsTo: 'end' }
+                        ]
+                    },
+                    'decline_favor': {
+                        npcText: "Your loss. No one else in Mos Eisley will talk to you about this without a much higher price.",
+                        playerChoices: [{ text: "[Leave] I'll keep that in mind.", leadsTo: 'end' }]
+                    },
+                    'quest_accepted': {
+                        npcText: "Good. Be careful. Teemo's not the type to go quietly. Come back when it's done.",
+                        playerChoices: [{ text: "[Leave] I'll be back.", leadsTo: 'end' }]
+                    },
+                    'quest_active': {
+                        npcText: "Have you dealt with Teemo yet? The garage is in the Old Quarter.",
+                        playerChoices: [{ text: "[Leave] I'm on it.", leadsTo: 'end' }]
+                    },
+                    'quest_turn_in': {
+                        npcText: "You did it! Teemo won't be a problem anymore... As a reward, his old garage is yours. A place to lay low. Now, about your datapad... that encryption is beyond any slicer here. But there are whispers... of an old hermit in the Jundland Wastes who communes with the Force.",
+                        playerChoices: [{
+                            text: "[Leave] Thanks for the info and the hideout.",
+                            action: {
+                                type: 'multi',
+                                actions: [
+                                    { type: 'setFlag', flag: 'player_owns_garage', value: true },
+                                    { type: 'updateQuestStage', questId: 'the_ghost_in_the_machine', stage: 1 },
+                                    { type: 'completeQuest', questId: 'whispers_in_the_wires' }
+                                ]
+                            },
+                            leadsTo: 'disappear'
+                        }]
+                    },
+                    'post_quest_complete': {
+                        npcText: "Thanks again for your help. Keep your head down, the Empire has been sniffing around more than usual.",
+                        playerChoices: [{ text: "[Leave]", leadsTo: 'end' }]
+                    },
+                    'disappear': {
+                        npcText: "*Greedo quickly slips away into the crowd...*",
+                        playerChoices: [{ text: "[Continue]", action: { type: 'multi', actions: [{ type: 'removeNpc', npcId: 'greedo' }, { type: 'setFlag', flag: 'greedo_final_convo_done', value: true }] }, leadsTo: 'end' }]
+                    },
+                    'end': null
+                }
+            },
+            'teemo': {
+                id: 'teemo',
+                name: 'Teemo',
+                description: 'A hulking Weequay pirate...',
+                dialogue: {
+                    'start': { npcText: "What do you want? Greedo send you? That sniveling little worm...", playerChoices: [{ text: "[Attack] You're done bothering people.", action: { type: 'startCombat', enemyId: 'teemo' } }, { text: "[Intimidate/S] Leave Greedo's clients alone...", leadsTo: 'intimidate_check' }, { text: "[Persuade/C] There's no profit in this squabble...", leadsTo: 'persuade_check' }] },
+                    'intimidate_check': { npcText: "*Teemo spits on the ground.* You think you can scare me?", playerChoices: [], action: { type: 'skillCheck', stat: 'S', difficulty: 6, success: 'intimidate_success', failure: 'check_fail' } },
+                    'persuade_check': { npcText: "*Teemo narrows his eyes.* A deal? I'm listening.", playerChoices: [], action: { type: 'skillCheck', stat: 'C', difficulty: 7, success: 'persuade_success', failure: 'check_fail' } },
+                    'intimidate_success': { npcText: "*He looks you up and down, a flicker of fear in his eyes.* Fine. The client isn't worth this kind of trouble. I'm gone.", playerChoices: [{ text: "[Continue]", action: { type: 'multi', actions: [{ type: 'setFlag', flag: 'teemo_defeated', value: true }, { type: 'updateQuestStage', questId: 'whispers_in_the_wires', stage: 1 }, { type: 'addNews', storyId: 'teemo_defeated_story' }, { type: 'removeNpc', npcId: 'teemo' }] }, leadsTo: 'kaelen_appears' }] },
+                    'persuade_success': { npcText: "Alright, smooth-talker. Pay me 200 credits for my 'wasted time' and I'll find easier targets.", playerChoices: [{ text: "Fine, here are the credits.", condition: { type: 'hasCredits', amount: 200 }, action: { type: 'multi', actions: [{ type: 'buyItem', cost: 200 }, { type: 'setFlag', flag: 'teemo_defeated', value: true }, { type: 'updateQuestStage', questId: 'whispers_in_the_wires', stage: 1 }, { type: 'addNews', storyId: 'teemo_defeated_story' }, { type: 'removeNpc', npcId: 'teemo' }] }, leadsTo: 'paid_off' }, { text: "[Attack] I'm not paying you a single credit.", action: { type: 'startCombat', enemyId: 'teemo' } }] },
+                    'paid_off': { npcText: "Pleasure doing business with you.", playerChoices: [{ text: "[Continue]", leadsTo: 'kaelen_appears' }] },
+                    'check_fail': { npcText: "Nice try. Get 'em, boys!", playerChoices: [], action: { type: 'startCombat', enemyId: 'teemo' } },
+                    'kaelen_appears': { npcText: "As Teemo and his thugs clear out, a figure emerges from the shadows of the garage...", playerChoices: [], action: { type: 'startDialogue', npcId: 'kaelen_intro' } },
+                    'end': null
+                }
+            },
+            'kaelen_intro': {
+                id: 'kaelen_intro',
+                name: 'Kaelen Vorr',
+                description: 'A sharp-eyed woman with dark hair...',
+                dialogue: {
+                    'start': {
+                        npcText: "Not bad. I was about to collect the bounty on that scum myself. You saved me the paperwork. The name's Kaelen. Kaelen Vorr.",
+                        playerChoices: [
+                            { text: "He had it coming.", leadsTo: 'response_direct' },
+                            { text: "Who are you?", leadsTo: 'response_cautious' }
+                        ]
+                    },
+                    'response_direct': {
+                        npcText: "He did. But Teemo was just a loose end. A noisy one. The person who hired him is my real target, and I have a feeling our interests might align on that front.",
+                        playerChoices: [{ text: "What makes you say that?", leadsTo: 'reveal_connection' }]
+                    },
+                    'response_cautious': {
+                        npcText: "Someone who knows trouble when she sees it. You're not just another wanderer. You're carrying something important, something that's making very powerful people nervous.",
+                        playerChoices: [{ text: "How would you know?", leadsTo: 'reveal_connection' }]
+                    },
+                    'reveal_connection': {
+                        npcText: "Because I've been tracking whispers about a certain piece of hardware. An encrypted Imperial datapad. The kind that gets people disappeared. The kind that's painting a target on your back so big, I could see it from orbit.",
+                        playerChoices: [
+                            { text: "How did you know about the datapad?", leadsTo: 'explain_tech' },
+                            { text: "So what? It's my business.", leadsTo: 'alliance_proposal' }
+                        ]
+                    },
+                    'explain_tech': {
+                        npcText: "*She smirks, tapping a scanner on her wrist.* This thing is tuned to pick up military-grade encryption signals. It's been screaming since you walked in here. Now, are you going to let me help you or are you going to get yourself killed?",
+                        playerChoices: [{ text: "Alright, you have my attention. What's your proposal?", leadsTo: 'alliance_proposal' }]
+                    },
+                    'alliance_proposal': {
+                        npcText: "Look. I know the people hunting for that thing because I used to be one of them. An Imperial sharpshooter. I saw things... did things... and I walked away. Now, I'm trying to unravel the whole rotten conspiracy from the outside. Whatever is on that datapad, it's a thread. I need to pull it. You need someone who can see the assassins coming before they see you. I'm proposing an alliance.",
+                        playerChoices: [
+                            { text: "You were an Imperial? How can I trust you?", leadsTo: 'trust_issue' },
+                            { text: "You're right. I can't do this alone. Let's work together.", leadsTo: 'team_up' }
+                        ]
+                    },
+                    'trust_issue': {
+                        npcText: "You can't. Not completely. Not yet. But you can trust that I want the same thing you do right now: to stay alive and find out who's behind this. The Empire doesn't forgive deserters. My life is on the line just as much as yours. We're in the same sinking lifeboat.",
+                        playerChoices: [
+                            { text: "Alright. You've made your point. We have a deal.", leadsTo: 'team_up' }
+                        ]
+                    },
+                    'team_up': {
+                        npcText: "Good. It's a smart move. Now, you should go back to that Rodian informant and collect your reward. He owes you for this. I'll find a place to lay low and meet you back at the cantina when you're done. Don't keep me waiting.",
+                        playerChoices: [
+                            { text: "[Leave] I'll see you there.", action: { type: 'multi', actions: [{ type: 'addCompanion', companionId: 'kaelen' }, { type: 'removeNpc', npcId: 'kaelen_intro' }] }, leadsTo: 'end' }
+                        ]
+                    },
+                    'end': null
+                }
+            },
+            'vex_maloric': { 
+                id: 'vex_maloric', 
+                name: 'Vex Maloric', 
+                description: "A debonair Devaronian with filed-down horns...", 
+                dialogue: { 
+                    'start': { npcText: "Well, well. A new face in the Shadow Cleft... I'm Vex. I trade in information.", playerChoices: [{ text: "What kind of information do you sell?", leadsTo: 'info_type' }, { text: "I'm just looking around.", leadsTo: 'looking_around' }, { text: "[Leave] I have no business with you.", leadsTo: 'end' }] }, 
+                    'looking_around': { npcText: "Of course you are. When that time comes, you know where to find me.", playerChoices: [{ text: "[Leave] I'll keep that in mind.", leadsTo: 'end' }] }, 
+                    'info_type': { npcText: "I hear whispers on the hyperlanes... For a price, of course.", playerChoices: [{ text: "Tell me about the patrol routes.", leadsTo: 'buy_info' }, { text: "Let me see that schematic.", leadsTo: 'buy_schematic' }, { text: "[Leave] Too rich for my blood.", leadsTo: 'end' }] }, 
+                    'buy_info': { npcText: "A data shard with the latest Imperial patrol timings... It'll cost you 750 credits.", playerChoices: [{ text: "I'll take it. (750 credits)", condition: { type: 'hasCredits', amount: 750 }, action: { type: 'buyItem', itemId: 'vex_intel', cost: 750 }, leadsTo: 'deal_done' }, { text: "I can't afford that.", leadsTo: 'too_expensive' }] }, 
+                    'buy_schematic': { npcText: "Ah, a connoisseur of fine weaponry... The plans will cost you 1200 credits.", playerChoices: [{ text: "I'll take them. (1200 credits)", condition: { type: 'hasCredits', amount: 1200 }, action: { type: 'buyItem', itemId: 'thermal_detonator', cost: 1200 }, leadsTo: 'deal_done' }, { text: "That's insane.", leadsTo: 'too_expensive' }] }, 
+                    'deal_done': { npcText: "Pleasure doing business with you. Remember, this conversation never happened.", playerChoices: [{ text: "[Leave]", leadsTo: 'end' }] }, 
+                    'too_expensive': { npcText: "Quality information demands a quality price. Come back when your pockets are heavier.", playerChoices: [{ text: "[Leave]", leadsTo: 'end' }] }, 
+                    'end': null 
+                } 
+            },
+            'sabacc_shark': { id: 'sabacc_shark', name: 'Sabacc Shark', description: 'A grizzled Besalisk with four arms...' },
+            'jawa_vendor': { id: 'jawa_vendor', name: 'Jik-Jik', description: 'A hyperactive Jawa who communicates in excited squeaks...' },
+            'roric_fenn': {
+                id: 'roric_fenn', name: 'Roric Fenn', description: 'A human in his late 40s...', 
+                dialogueQuestChecks: [{ questId: 'echoes_of_the_past', activeNode: 'echoes_active', completedNode: 'echoes_complete' }], 
+                dialogue: { 
+                    'start': { npcText: "You handle yourself well. I saw what you did at the garage... I represent... a client with deep pockets.", playerChoices: [{ text: "I'm interested. Lead the way.", action: { type: 'sceneTransition', locationId: 'bounty_hunters_guild_back_room', npcId: 'roric_fenn', nodeId: 'back_room_start', flag: { key: 'roric_met', value: true } } }, { text: "I'm busy right now.", leadsTo: 'find_me_later' }, { text: "Not interested.", leadsTo: 'not_interested' }] }, 
+                    'find_me_later': { npcText: "Suit yourself. When you have time for a high-paying contract, find me at the Bounty Hunters' Guild.", playerChoices: [{ text: "[Leave]", action: { type: 'setFlag', flag: 'roric_met', value: true }, leadsTo: 'end' }] }, 
+                    'not_interested': { npcText: "A pity. Another hunter will get the credits.", playerChoices: [{ text: "[Leave]", action: { type: 'setFlag', flag: 'roric_permanently_declined', value: true }, leadsTo: 'end' }] }, 
+                    'back_room_start': { npcText: "Good. This is more secure... Before I offer you the real contract, I need to see what you can do.", playerChoices: [{ text: "What's the job?", leadsTo: 'give_quest_1' }] }, 
+                    'give_quest_1': { npcText: "A spice runner named Zixx... Bring me proof he's no longer a problem.", playerChoices: [{ text: "[Leave] Consider it done.", action: { type: 'startQuest', questId: 'the_hunters_calling' }, leadsTo: 'end' }] }, 
+                    'hunters_calling_active': { npcText: "What are you waiting for? Zixx isn't going to eliminate himself.", playerChoices: [{ text: "[Leave] I'm on my way.", leadsTo: 'end' }] }, 
+                    'hunters_calling_complete': { npcText: "So, the spice runner was just bait... Ready for the real hunt?", playerChoices: [{ text: "Who's the target?", leadsTo: 'give_quest_2' }] }, 
+                    'give_quest_2': { npcText: "Commander Valerius. A ghost from my past. He operates from a hidden comms post. Bring me his officer's code cylinder as proof.", playerChoices: [{ text: "[Leave] I'll bring you your proof.", action: { type: 'multi', actions: [ {type: 'completeQuest', questId: 'the_hunters_calling'}, {type: 'startQuest', questId: 'echoes_of_the_past'}] }, leadsTo: 'end' }] }, 
+                    'echoes_active': { npcText: "Valerius won't wait around forever.", playerChoices: [{ text: "[Leave] I'm going.", leadsTo: 'end' }] }, 
+                    'echoes_complete': { npcText: "He escaped? And left this behind? *Roric examines the cylinder.* This isn't over.", playerChoices: [{ text: "[Leave]", action: { type: 'multi', actions: [ {type: 'completeQuest', questId: 'echoes_of_the_past'}, {type: 'removeNpc', npcId: 'roric_fenn'} ] }, leadsTo: 'end' }] }, 
+                    'end': null 
+                } 
+            },
+            'zixx_runner': { id: 'zixx_runner', name: 'Zixx', description: 'A nervous-looking Twi\'lek...', dialogue: { 'start': { npcText: "Who are you? Did Fenn send you? Look, I'm just the bait!", playerChoices: [{ text: "Who is the real target?", leadsTo: 'get_info' }, { text: "[Intimidate] Talk, or this ends badly for you.", leadsTo: 'get_info' }, { text: "[Attack] I don't have time for this.", action: { type: 'startCombat', enemyId: 'zixx_runner' } }] }, 'get_info': { npcText: "It's an Imperial! A commander! That's all I know, I swear!", playerChoices: [{ text: "Fine. Get out of here.", action: { type: 'updateQuestStage', questId: 'the_hunters_calling', stage: 1 }, leadsTo: 'zixx_flees' }] }, 'zixx_flees': { npcText: "Thank you, thank you! You won't see me again!", playerChoices: [{ text: "[Continue]", action: { type: 'removeNpc', npcId: 'zixx_runner' }, leadsTo: 'end' }] }, 'end': null } },
+            'commander_valerius': { id: 'commander_valerius', name: 'Commander Valerius', description: 'A man in a crisp, black Imperial officer\'s uniform...', dialogue: { 'start': { npcText: "So, the broker finally sent a real professional... But you're too late.", playerChoices: [{ text: "[Attack] You're not going anywhere.", action: { type: 'startCombat', enemyId: 'commander_valerius' } }, { text: "What transaction?", leadsTo: 'explain' }] }, 'explain': { npcText: "Information is power, hunter... Now, this conversation is over.", playerChoices: [{ text: "[Attack] You're not getting away!", action: { type: 'startCombat', enemyId: 'commander_valerius' } }] }, 'end': null } },
+            'ben_kenobi': { id: 'ben_kenobi', name: 'Old Ben', description: 'An old man in the simple robes of a desert dweller...', dialogue: { 'start': { npcText: "It has been a long time since I've had a visitor... Show me the datapad.", playerChoices: [{ text: "[Show him the datapad]", leadsTo: 'unlock_datapad' }, { text: "Who are you? How do you know about that?", leadsTo: 'who_are_you' }] }, 'who_are_you': { npcText: "I am merely a hermit... Let me see it. I may be able to help.", playerChoices: [{ text: "[Show him the datapad]", leadsTo: 'unlock_datapad' }, { text: "[Leave] I don't trust you.", leadsTo: 'end' }] }, 'unlock_datapad': { npcText: "Ah... Clone Wars encryption... *He closes his eyes... the encryption melts away...*", playerChoices: [{ text: "What does it mean?", leadsTo: 'give_advice' }] }, 'give_advice': { npcText: "This is your path now... You will need this. *He retrieves a cylindrical metal object...*", playerChoices: [{ text: "[Take the lightsaber] Thank you.", action: { type: 'multi', actions: [{ type: 'updateQuestStage', questId: 'the_ghost_in_the_machine', stage: 2 }, { type: 'addItem', itemId: 'training_lightsaber' }] }, leadsTo: 'final_words' }] }, 'final_words': { npcText: "The journey begins now. May the Force be with you.", playerChoices: [{ text: "[Leave] I won't forget this.", leadsTo: 'end' }] }, 'end': null } },
+        };
+        const quests = {
+            'the_ghost_in_the_machine': { id: 'the_ghost_in_the_machine', name: 'The Ghost in the Machine', isMain: true, stages: { 0: { description: 'The datapad is locked...' }, 1: { description: 'Greedo pointed me towards a mysterious hermit...' }, 2: { description: "The hermit, Ben, unlocked the datapad..." } } },
+            'a_foot_in_the_door': { id: 'a_foot_in_the_door', name: 'A Foot in the Door', xpReward: 150, stages: { 0: { description: 'The bartender, Wuher, wants some Jawa Juice...' }, 1: { description: 'I have given the Jawa Juice to Wuher...' } } },
+            'whispers_in_the_wires': { id: 'whispers_in_the_wires', name: 'Whispers in the Wires', xpReward: 250, stages: { 0: { description: 'The informant, Greedo, wants me to deal with a rival named Teemo...' }, 1: { description: 'I dealt with Teemo...' } } },
+            'the_hunters_calling': { id: 'the_hunters_calling', name: "The Hunter's Calling", isBountyHunterOnly: true, xpReward: 300, stages: { 0: { description: "Roric Fenn has hired me to eliminate a spice runner named Zixx..." }, 1: { description: "I've dealt with Zixx. He was just bait. I should report back to Roric at the Guild." } } },
+            'echoes_of_the_past': { id: 'echoes_of_the_past', name: "Echoes of the Past", isBountyHunterOnly: true, xpReward: 400, stages: { 0: { description: "Roric Fenn's real target is Commander Valerius. I need to find him at his hidden comms post and retrieve his code cylinder." }, 1: { description: "I confronted Valerius, but he escaped, leaving his code cylinder behind. I should return this to Roric Fenn at the Guild." } } }
+        };
+        const locations = {
+            'mos_eisley_cantina': {
+                id: 'mos_eisley_cantina', name: 'Mos Eisley Cantina',
+                description: 'A dim, cavernous space thick with the smells of stale ale and exotic spices. A Bith band\'s discordant tune barely cuts through the cacophony of a dozen alien languages. Every corner holds a secret deal or a sudden threat.',
+                description_night: 'At night, the cantina is a pulsing den of activity. Neon signs cast long shadows that dance with the silhouettes of smugglers. The Bith band plays a frantic tune for a louder, drunker, and more dangerous crowd.',
+                npcs: ['wuher'],
+                actions: [{ name: 'Leave the Cantina', target: 'mos_eisley_spaceport_plaza' }, { name: 'Play Sabacc', action: { type: 'playSabacc' } }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_cantina.png"
+            },
+            'mos_eisley_spaceport_plaza': {
+                id: 'mos_eisley_spaceport_plaza', name: 'Mos Eisley Spaceport Plaza',
+                description: 'The twin suns beat down relentlessly on the plaza, the air shimmering with heat. The shouts of merchants mix with the roar of a freighter taking off, the air thick with the smell of roasted meats and acrid fuel. Jawas scurry underfoot.',
+                description_night: 'Under the three moons, the plaza is different. The oppressive heat gives way to a deceptive desert chill. Strings of colored lights hang between buildings, casting a cheap glow on the few beings still milling about. The shadows are deeper now.',
+                npcs: [],
+                actions: [{ name: 'Enter the Cantina', target: 'mos_eisley_cantina' }, { name: 'Head to the Merchant Row', target: 'mos_eisley_merchant_row' }, { name: 'Explore the Old Quarter', target: 'mos_eisley_old_quarter' }, { name: 'Venture into the Jundland Wastes', target: 'jundland_wastes' }],
+                conditionalActions: [{ conditions: [{ type: 'class', value: 'bounty_hunter' }, { type: 'flag_is_true', flag: 'greedo_final_convo_done' }, { type: 'flag_is_not_set', flag: 'roric_met' }, { type: 'flag_is_not_set', flag: 'roric_permanently_declined' }], action: { name: "Speak to the figure in Mandalorian-style armor", action: { type: 'startDialogue', npcId: 'roric_fenn' } } }],
+                questActions: [{ questId: 'echoes_of_the_past', stage: 0, class: 'bounty_hunter', action: { name: 'Travel to the Hidden Comms Post', target: 'imperial_comms_post' } }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_plaza.png"
+            },
+            'mos_eisley_merchant_row': {
+                id: 'mos_eisley_merchant_row', name: 'Mos Eisley Merchant Row',
+                description: 'A narrow, claustrophobic street under tattered, sun-bleached awnings. Stalls are piled high with scavenged droid parts and illegal pets, and the air is a thick soup of sizzling jerky, sweet perfumes, and the metallic tang of welding torches.',
+                description_night: 'The vibrant chaos of day is replaced by an eerie quiet. Most stalls are shuttered with heavy metal plates, turning the street into a dark, echoing canyon. It\'s a perfect place for a quiet deal, or a quick mugging.',
+                npcs: [],
+                actions: [{ name: 'Go to the Bazaar', target: 'mos_eisley_bazaar' }, { name: 'Return to the Spaceport Plaza', target: 'mos_eisley_spaceport_plaza' }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_merchant_row.png"
+            },
+            'mos_eisley_old_quarter': {
+                id: 'mos_eisley_old_quarter', name: 'Mos Eisley Old Quarter',
+                description: 'The buildings here are older, constructed from crumbling sandstone and stained with grime. The streets twist into a maze of shadowy alleys and hidden courtyards. This is where the real powers of Mos Eisley conduct their business.',
+                description_night: 'At night, the Old Quarter feels ancient and dangerous. The labyrinthine alleys become pitch-black corridors where unseen things scuttle in the darkness. The only sounds are the moaning of the desert wind and the occasional muffled shout.',
+                npcs: [],
+                actions: [{ name: 'Find the Bounty Hunters\' Guild', target: 'bounty_hunters_guild' }, { name: 'Head to the Swoop Garage', target: 'swoop_garage' }, { name: 'Return to the Spaceport Plaza', target: 'mos_eisley_spaceport_plaza' }],
+                timeSensitiveActions: [{ name: 'Slip into a hidden alley casino', target: 'underground_casino', time: 'night' }],
+                questActions: [{ questId: 'the_hunters_calling', stage: 0, class: 'bounty_hunter', action: { name: 'Investigate the Abandoned Droid Shop', target: 'abandoned_droid_shop' } }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_old_quarter.png"
+            },
+            'mos_eisley_bazaar': {
+                id: 'mos_eisley_bazaar', name: 'Mos Eisley Bazaar',
+                description: 'A chaotic, open-air market where beings from a dozen worlds haggle over everything from second-hand speeder parts to suspiciously fresh-looking produce. The air is filled with the scent of strange spices and the sizzle of cooking oil.',
+                description_night: 'The bazaar is a ghost town at night, a skeleton of what it was. Collapsed tents and empty stalls litter the square, and the wind blows trash across the dusty ground. It feels desolate and exposed under the pale moonlight.',
+                npcs: [],
+                actions: [{ name: 'Visit the Jawa Food Stall', target: 'jawa_food_stall' }, { name: 'Trade with a Junk Dealer', action: { type: 'startTrade', vendorId: 'junk_dealer' } }, { name: 'Return to Merchant Row', target: 'mos_eisley_merchant_row' }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_bazaar.png"
+            },
+            'jawa_food_stall': {
+                id: 'jawa_food_stall', name: 'Jik-Jik\'s Food Stall',
+                description: 'A small, greasy stall run by a hyperactive Jawa who communicates in excited squeaks and frantic gestures. The air is thick with the sweet, cloying smell of whatever is bubbling in a large, grimy pot. Unidentifiable fried meats glisten on sticks.',
+                npcs: ['jawa_vendor'],
+                actions: [{ name: 'Trade with Jik-Jik', action: { type: 'startTrade', vendorId: 'jawa_vendor' } }, { name: 'Return to the Bazaar', target: 'mos_eisley_bazaar' }],
+                 staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_jawa_stall.png"
+            },
+            'bounty_hunters_guild': {
+                id: 'bounty_hunters_guild', name: 'Bounty Hunters\' Guild',
+                description: 'A discreet, armored building in a dusty alley, marked only by a faint Mandalorian skull. The air inside is cool and sterile. The few patrons here are professional and deadly serious, their gear meticulously maintained.',
+                npcs: ['guild_admin'],
+                actions: [{ name: 'Check the Bounty Board', action: { type: 'bounty_board' } }, { name: 'Return to the Old Quarter', target: 'mos_eisley_old_quarter' }],
+                conditionalActions: [
+                    { conditions: [{ type: 'class', value: 'bounty_hunter' }, { type: 'flag_is_true', flag: 'greedo_final_convo_done' }, { type: 'quest_not_started', questId: 'the_hunters_calling' }, { type: 'flag_is_not_set', flag: 'roric_permanently_declined' }], action: { name: "Talk to Roric Fenn", action: { type: 'sceneTransition', locationId: 'bounty_hunters_guild_back_room', npcId: 'roric_fenn', nodeId: 'back_room_start' } } }, 
+                    { conditions: [{ type: 'questStage', questId: 'the_hunters_calling', stage: 1 }], action: { name: "Report to Roric Fenn", action: { type: 'startDialogue', npcId: 'roric_fenn', nodeId: 'hunters_calling_complete' } } },
+                    { conditions: [{ type: 'questStage', questId: 'echoes_of_the_past', stage: 1 }], action: { name: "Report to Roric about Valerius", action: { type: 'startDialogue', npcId: 'roric_fenn', nodeId: 'echoes_complete' } } }
+                ],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_bounty_guild.png"
+            },
+            'bounty_hunters_guild_back_room': {
+                id: 'bounty_hunters_guild_back_room', name: 'Guild Back Room',
+                description: 'A spartan, secure private office with soundproofed walls and no windows. A single holoprojector sits on a metal desk. This is a room for conversations that nobody else is meant to hear.',
+                npcs: ['roric_fenn'],
+                actions: [{ name: 'Leave the Back Room', target: 'bounty_hunters_guild' }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_guild_backroom.png"
+            },
+            'swoop_garage': {
+                id: 'swoop_garage', name: 'Swoop Bike Garage',
+                description: 'The air is thick with the smell of carbon scoring, spilled fuel, and ozone. The floor is slick with grease, and high-performance swoop bike chassis are propped up in various states of repair. A gang of thugs watch your every move.',
+                npcs: ['teemo'],
+                actions: [{ name: 'Return to the Old Quarter', target: 'mos_eisley_old_quarter' }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_swoop_garage.png"
+            },
+            'player_safehouse_garage': {
+                id: 'player_safehouse_garage', name: 'Your Hideout',
+                description: 'The garage is your private workshop. The faint smell of machine oil has replaced the grime of its previous owner. Your swoop bike rests in the corner, and a heavy workbench waits for your next project.',
+                description_night: "Under the cool light of Tatooine's moons, the garage is a silent sanctuary. The polished chrome of your swoop bike glints in the darkness. The thick walls muffle the distant cries of the desert night.",
+                npcs: [],
+                actions: [{ name: 'Access living quarters', target: 'player_safehouse_interior' }, { name: 'Return to the Old Quarter', target: 'mos_eisley_old_quarter' }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_safehouse_garage.png"
+            },
+            'player_safehouse_interior': {
+                id: 'player_safehouse_interior', name: 'Safehouse Living Quarters',
+                description: 'The hidden door reveals a comfortable living space. The air is cool and still, a welcome escape from the heat. A simple cot is in one corner, a personal storage locker stands ready, and a HoloNet terminal hums quietly.',
+                description_night: "The living quarters are a pool of soft, low light. The cot looks inviting, promising a safe sleep. The quiet hum of the HoloNet terminal is a reassuring presence in the silence. This is your sanctuary.",
+                npcs: [],
+                actions: [{ name: 'Access HoloNet Terminal', action: { type: 'startHoloNet' } }, { name: 'Return to the Garage', target: 'player_safehouse_garage' }, { name: 'Rest', action: { type: 'rest' } }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_safehouse_interior.png"
+            },
+            'underground_casino': {
+                id: 'underground_casino', name: 'The Shadow Cleft',
+                description: "Hidden behind a grimy door is a surprisingly opulent, smoky casino. The air hums with the low murmur of high-stakes deals and the electric snap of Sabacc cards. Criminals watch each other with greedy eyes.",
+                description_night: "At night, the Shadow Cleft is in its element. The casino floor is packed, the air thick with smoke and the thrill of high-stakes gambling. Credits and secrets are being won and lost with every moment.",
+                npcs: ['vex_maloric', 'sabacc_shark'],
+                actions: [{ name: 'Play High-Stakes Sabacc', action: { type: 'playSabacc', ante: 50 } }, { name: 'Return to the Old Quarter', target: 'mos_eisley_old_quarter' }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_casino.png"
+            },
+            'abandoned_droid_shop': {
+                id: 'abandoned_droid_shop', name: 'Abandoned Droid Shop',
+                description: 'The air is thick with the smell of rust, ozone, and decay. Deactivated droid chassis are piled in the corners, some with empty, staring photoreceptors. Dust motes dance in the single beam of light piercing the grimy window.',
+                npcs: ['zixx_runner'],
+                actions: [{ name: 'Return to the Old Quarter', target: 'mos_eisley_old_quarter' }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_droid_shop.png"
+            },
+            'imperial_comms_post': {
+                id: 'imperial_comms_post', name: 'Hidden Imperial Comms Post',
+                description: 'Inside a hollowed-out rock lies a prefabricated Imperial structure. The air hums with advanced technology, and rows of sterile consoles blink with data streams. A stark, clean pocket of Imperial order in the middle of Tatooine\'s chaos.',
+                npcs: ['commander_valerius'],
+                actions: [{ name: 'Return to the Spaceport Plaza', target: 'mos_eisley_spaceport_plaza' }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_imp_outpost.png"
+            },
+            'jundland_wastes': {
+                id: 'jundland_wastes', name: 'Jundland Wastes',
+                description: 'The scorching twin suns beat down on an endless expanse of treacherous canyons and sun-bleached rock. The wind howls a mournful song, carrying the distant cry of a krayt dragon. This is a dangerous, lawless place.',
+                description_night: 'Under the three moons, the desert is transformed into a landscape of silver and shadow. The temperature drops sharply, and the silence is broken only by the skittering of unseen creatures in the deep shadows.',
+                npcs: [],
+                actions: [{ name: 'Return to Mos Eisley', target: 'mos_eisley_spaceport_plaza' }],
+                questActions: [{ questId: 'the_ghost_in_the_machine', stage: 1, action: { name: 'Search for the destroyed moisture farm', target: 'destroyed_homestead_site' } }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_jundland.png"
+            },
+            'destroyed_homestead_site': {
+                id: 'destroyed_homestead_site', name: 'Destroyed Homestead',
+                description: 'You stand before the smoking, skeletal ruins of a moisture farm. The circular entrance is a gaping, blackened maw, and the vaporators lie twisted and shattered. The faint smell of burnt plastoid hangs in the air. This was an execution.',
+                npcs: [],
+                actions: [{ name: 'Follow a faint path into the rocks', target: 'ben_kenobis_hut' }, { name: 'Return to the Jundland Wastes', target: 'jundland_wastes' }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_homestead.png"
+            },
+            'ben_kenobis_hut': {
+                id: 'ben_kenobis_hut', name: 'Hermit\'s Hut',
+                description: 'Tucked away in a small canyon is a simple hut made of rock and sand-blasted metal. A strange sense of peace hangs in the air here, a stark contrast to the wastes outside. The interior is sparse but tidy.',
+                npcs: ['ben_kenobi'],
+                actions: [{ name: 'Leave the hut', target: 'jundland_wastes' }],
+                staticImageUrl: "https://storage.googleapis.com/aistudio-public/projects/the-outer-rim/location_ben_hut.png"
+            },
+        };
+        const vendors = {
+    'junk_dealer': { name: 'Watto\'s Cousins\' Junk Shop', inventory: [ 'scavenged_armor_jacket', 'vibroknife', 'medpac', 'repair_kit', 'ration_pack', 'macrobinoculars' ] },
+    'jawa_vendor': { name: "Jik-Jik's Food Stall", inventory: [ 'jawa_juice', 'roasted_porg_leg', 'blue_milk_canteen' ] }
+};
+        const companions = {
+    'kaelen': { id: 'kaelen', name: 'Kaelen Vorr', description: 'A former Imperial sharpshooter who defected after a crisis of conscience during a brutal crackdown on a civilian uprising. Her cynicism is a shield for a deeply ingrained sense of justice. She\'s pragmatic, deadly with a rifle, and fiercely loyal to the few she trusts.', stats: { S: 4, P: 8, E: 5, C: 4, I: 6, A: 7, L: 5, HP: 55, MaxHP: 55 }, equipped: { weapon: 'heavy_blaster_pistol', armor: 'bounty_hunter_armor' } }
+};
+        const enemies = {
+            'teemo': {
+                id: 'teemo',
+                name: 'Teemo the Weequay',
+                stats: { S: 7, P: 5, E: 6, C: 3, I: 4, A: 5, L: 4, HP: 70, MaxHP: 70 },
+                equipped: { weapon: 'heavy_blaster_pistol' },
+                loot: ['credits_pouch', 'spice_vial'],
+                allies: [ 'gamorrean_thug', 'gamorrean_thug' ],
+                xpValue: 100,
+                victoryAction: { type: 'multi', actions: [{ type: 'updateQuestStage', questId: 'whispers_in_the_wires', stage: 1 }, { type: 'addNews', storyId: 'teemo_defeated_story' }, { type: 'setFlag', flag: 'teemo_defeated', value: true }] }
+            },
+            'gamorrean_thug': {
+                id: 'gamorrean_thug',
+                name: 'Gamorrean Thug',
+                stats: { S: 8, P: 3, E: 7, C: 2, I: 2, A: 4, L: 3, HP: 40, MaxHP: 40 },
+                equipped: { weapon: 'vibroknife' },
+                loot: ['ration_pack'],
+                xpValue: 40
+            },
+            'zixx_runner': {
+                id: 'zixx_runner',
+                name: 'Zixx',
+                stats: { S: 3, P: 6, E: 4, C: 5, I: 5, A: 7, L: 6, HP: 45, MaxHP: 45 },
+                equipped: { weapon: 'blaster_pistol' },
+                loot: ['spice_vial'],
+                xpValue: 75,
+                victoryAction: { type: 'updateQuestStage', questId: 'the_hunters_calling', stage: 1 }
+            },
+            'commander_valerius': {
+                id: 'commander_valerius',
+                name: 'Commander Valerius',
+                stats: { S: 6, P: 8, E: 7, C: 7, I: 9, A: 8, L: 6, HP: 120, MaxHP: 120 },
+                equipped: { weapon: 'heavy_blaster_pistol' },
+                loot: ['imperial_code_cylinder'],
+                xpValue: 350,
+                victoryAction: { type: 'multi', actions: [
+                    { type: 'updateQuestStage', questId: 'echoes_of_the_past', stage: 1 },
+                    { type: 'addNews', storyId: 'valerius_escaped_story' }
+                ]}
+            },
+            'imperial_stormtrooper_leader': {
+                id: 'imperial_stormtrooper_leader',
+                name: 'Stormtrooper Sergeant',
+                stats: { S: 6, P: 6, E: 6, C: 4, I: 5, A: 6, L: 4, HP: 60, MaxHP: 60 },
+                equipped: { weapon: 'heavy_blaster_pistol' },
+                loot: ['medpac'],
+                allies: ['imperial_stormtrooper', 'imperial_stormtrooper'],
+                xpValue: 80
+            },
+            'imperial_stormtrooper': {
+                id: 'imperial_stormtrooper',
+                name: 'Stormtrooper',
+                stats: { S: 5, P: 5, E: 5, C: 3, I: 4, A: 5, L: 3, HP: 35, MaxHP: 35 },
+                equipped: { weapon: 'blaster_pistol' },
+                loot: ['ration_pack'],
+                xpValue: 30
+            },
+            'tusken_raider': {
+                id: 'tusken_raider',
+                name: 'Tusken Raider',
+                stats: { S: 7, P: 6, E: 7, C: 2, I: 3, A: 6, L: 5, HP: 50, MaxHP: 50 },
+                equipped: { weapon: 'vibroknife' }, // Gaderffii stick equivalent
+                loot: ['ration_pack'],
+                allies: ['tusken_raider'],
+                xpValue: 60
+            }
+        };
+        const encounters = {
+            'imperial_patrol': {
+                id: 'imperial_patrol',
+                name: 'Random Encounter',
+                dialogue: {
+                    'start': {
+                        npcText: "Rounding a corner, you nearly run into a patrol of Imperial Stormtroopers locking down the street. They haven't seen you yet. What do you do?",
+                        playerChoices: [
+                            { text: "[Hide] Duck into a nearby alleyway.", leadsTo: 'hide_check' },
+                            { text: "[Sneak/A] Try to slip past them unnoticed.", leadsTo: 'sneak_check' },
+                            { text: "[Attack] Ambush them before they know what's happening.", action: { type: 'startCombat', enemyId: 'imperial_stormtrooper_leader' } }
+                        ]
+                    },
+                    'hide_check': {
+                        npcText: "*You press yourself into the shadows of a grimy alley, holding your breath as the clanking of their armor grows louder...*",
+                        playerChoices: [],
+                        action: { type: 'chanceCheck', chance: 0.8, success: 'avoid_success', failure: 'spotted', xpReward: 5 }
+                    },
+                    'sneak_check': {
+                        npcText: "*You try to use the sparse crowd and market stalls as cover, moving carefully from shadow to shadow...*",
+                        playerChoices: [],
+                        action: { type: 'skillCheck', stat: 'A', difficulty: 7, success: 'avoid_success', failure: 'spotted' }
+                    },
+                    'avoid_success': {
+                        npcText: "The patrol marches past, oblivious to your presence. You wait for their footsteps to fade before continuing on your way. You avoided the encounter.",
+                        playerChoices: [ { text: "[Continue]", leadsTo: 'end' } ]
+                    },
+                    'spotted': {
+                        npcText: "A trooper's helmet snaps in your direction. 'Hey! You! Stop right there!' The patrol raises their blasters. There's no escaping a fight now.",
+                        playerChoices: [ { text: "[Fight!]", action: { type: 'startCombat', enemyId: 'imperial_stormtrooper_leader' }, leadsTo: 'end' } ]
+                    },
+                    'end': null
+                }
+            },
+            'tusken_raider_ambush': {
+                id: 'tusken_raider_ambush',
+                name: 'Random Encounter',
+                dialogue: {
+                    'start': {
+                        npcText: "A blood-curdling cry echoes from the rocks above! You're ambushed by a pair of Tusken Raiders, their cycler rifles aimed at you. They gesture aggressively with their gaderffii sticks.",
+                        playerChoices: [
+                            { text: "[Intimidate/S] You roar back, brandishing your weapon.", leadsTo: 'intimidate_check' },
+                            { text: "[Tribute] Offer them some credits to leave you alone.", leadsTo: 'tribute' },
+                            { text: "[Attack] Open fire!", action: { type: 'startCombat', enemyId: 'tusken_raider' } }
+                        ]
+                    },
+                    'intimidate_check': {
+                        npcText: "*You stand your ground, making yourself look as threatening as possible. The Tuskens pause, considering you...*",
+                        playerChoices: [],
+                        action: { type: 'skillCheck', stat: 'S', difficulty: 8, success: 'intimidate_success', failure: 'intimidate_fail' }
+                    },
+                    'intimidate_success': {
+                        npcText: "Your aggressive display gives them pause. After a tense moment, they let out a final guttural cry and melt back into the rocks. You've avoided a fight... this time.",
+                        playerChoices: [ { text: "[Continue]", leadsTo: 'end' } ]
+                    },
+                    'intimidate_fail': {
+                        npcText: "They are not impressed. They see your display as a challenge, and they charge forward with a savage howl!",
+                        playerChoices: [ { text: "[Fight!]", action: { type: 'startCombat', enemyId: 'tusken_raider' }, leadsTo: 'end' } ]
+                    },
+                    'tribute': {
+                        npcText: "You hold out a handful of credits. One of the raiders approaches cautiously, snatches the money, then lets out a sharp cry. The two of them lower their weapons and retreat into the canyons.",
+                        playerChoices: [ { text: "[Continue]", action: { type: 'buyItem', cost: 50 }, leadsTo: 'end' } ] // using buyItem to remove credits
+                    },
+                    'end': null
+                }
+            }
+        };
+        const holonetStories = {
+    'market_report': { id: 'market_report', headline: 'Anchorhead Market Report: Bantha Fodder Prices Soar', content: "Traders at the Anchorhead market are reporting a sharp increase in the price of bantha fodder, citing recent Tusken Raider activity along the main trade routes. 'It's getting harder and harder to get a convoy through from the Dune Sea,' said one moisture farmer. 'If this keeps up, we'll all be drinking recycled water for a month.' Local officials have yet to comment." },
+    'teemo_defeated_story': { id: 'teemo_defeated_story', headline: 'Gangland Scuffle Shakes Old Quarter', content: "A violent confrontation erupted at a swoop bike garage in Mos Eisley's Old Quarter, leading to the hasty departure of local tough, Teemo. Eyewitnesses report a newcomer to the city was involved in the altercation, which saw Teemo and his associates either driven off or... permanently retired. The garage has since fallen under new management. Local authorities have not opened an investigation, citing 'a lack of credible witnesses.'" },
+    'valerius_escaped_story': { id: 'valerius_escaped_story', headline: 'Imperial Checkpoints Increase Following "Training Exercise"', content: "Travelers in the Mos Eisley sector are reporting a significant increase in Imperial checkpoints and patrols. An Imperial spokesman attributed the heightened security to a 'routine training exercise' near the Jundland Wastes. However, rumors persist of a firefight at a hidden communications post, possibly involving a high-ranking Imperial defector. The Empire has denied these rumors, warning citizens against spreading seditious gossip." }
+};
+
+        // --- GAME ENGINE (Vanilla JS) ---
+        let gameState = {};
+        let typewriterTimeout;
+        let tipInterval = null;
+        let combatState = null;
+
+        // --- RENDER FUNCTIONS ---
+        function render() {
+            const root = document.getElementById('root');
+            const screen = gameState.screen;
+
+            // Only clear root for major screen changes, not for sub-renders like modals.
+            if (root.dataset.screen !== screen) {
+                root.innerHTML = '';
+                document.body.classList.remove('game-active');
+                root.dataset.screen = screen;
+            }
+
+            if ((screen === 'menu' || screen === 'game') && !document.querySelector('.fullscreen-button')) {
+                renderFullscreenButton(root);
+            }
+
+            switch (screen) {
+                case 'menu': if (!document.getElementById('main-menu-container')) renderMainMenu(root); break;
+                case 'welcome': if (!document.getElementById('welcome-container')) renderWelcomeScreen(root); break;
+                case 'preloading': if (!document.getElementById('preloading-container')) renderPreloadingScreen(root); break;
+                case 'cutscene': renderCutscene(root); break;
+                case 'creator': renderCreator(root); break;
+                case 'levelUp': if (!document.getElementById('levelup-container')) renderLevelUpScreen(root); break;
+                case 'game': if (!document.querySelector('.game-grid')) renderGameUI(root); break;
+                case 'game_over': if (!document.getElementById('game-over-container')) renderGameOverScreen(root); break;
+                default: root.innerHTML = `<p>Error: Unknown screen state: ${screen}</p>`;
+            }
+        }
+        
+        function renderGameOverScreen(container) {
+            container.innerHTML = `
+                <div id="game-over-container" class="flex flex-col items-center justify-center h-full bg-cover bg-center relative" style="background-image: url('https://storage.googleapis.com/aistudio-public/projects/meet-gemini/2-24/convo-background-3.jpg');">
+                    <div class="bg-black bg-opacity-70 p-10 rounded-lg text-center animate-fade-in">
+                        <h1 class="text-6xl font-title text-red-500 mb-4">You Have Died</h1>
+                        <p class="text-xl text-gray-300 mb-8">Your journey in the Outer Rim has come to a premature end.</p>
+                        <button id="restart-game-btn" class="game-button bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 px-10 rounded text-lg">Return to Main Menu</button>
+                    </div>
+                </div>
+            `;
+            document.getElementById('restart-game-btn').onclick = () => {
+                document.getElementById('root').dataset.screen = ''; // Force re-render
+                gameState.screen = 'menu';
+                render();
+            };
+        }
+
+        function renderFullscreenButton(container) {
+            const existingButton = container.querySelector('.fullscreen-button');
+            if (existingButton) existingButton.remove();
+
+            const isFullscreen = !!document.fullscreenElement;
+            const button = document.createElement('button');
+            button.className = 'fullscreen-button';
+            button.setAttribute('aria-label', isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen');
+            button.title = isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen";
+            button.innerHTML = isFullscreen 
+                ? `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="bi bi-fullscreen-exit" viewBox="0 0 16 16"><path d="M5.5 0a.5.5 0 0 1 .5.5v4A.5.5 0 0 1 5 5h-4a.5.5 0 0 1 0-1h3.5V.5a.5.5 0 0 1 .5-.5m-5 10A.5.5 0 0 1 .5 10v-4A.5.5 0 0 1 1 5h4a.5.5 0 0 1 0 1H1.5v3.5a.5.5 0 0 1-.5.5m10.5-5a.5.5 0 0 1 .5-.5h4a.5.5 0 0 1 0 1h-3.5V5a.5.5 0 0 1-.5-.5M10 15.5a.5.5 0 0 1-.5-.5v-4a.5.5 0 0 1 1 0v3.5h3.5a.5.5 0 0 1 0 1z"/></svg>`
+                : `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="bi bi-fullscreen" viewBox="0 0 16 16"><path d="M1.5 1a.5.5 0 0 0-.5.5v4a.5.5 0 0 1-1 0v-4A1.5 1.5 0 0 1 1.5 0h4a.5.5 0 0 1 0 1zM10 .5a.5.5 0 0 1 .5-.5h4A1.5 1.5 0 0 1 16 1.5v4a.5.5 0 0 1-1 0v-4a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 1-.5-.5M.5 10a.5.5 0 0 1 .5.5v4a.5.5 0 0 0 .5.5h4a.5.5 0 0 1 0 1h-4A1.5 1.5 0 0 1 0 14.5v-4a.5.5 0 0 1 .5-.5m15 0a.5.5 0 0 1 .5.5v4a1.5 1.5 0 0 1-1.5 1.5h-4a.5.5 0 0 1 0-1h4a.5.5 0 0 0 .5-.5v-4a.5.5 0 0 1 .5-.5"/></svg>`;
+            
+            button.onclick = () => {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(err => {
+                        alert(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+                    });
+                } else {
+                    document.exitFullscreen();
+                }
+            };
+            container.appendChild(button);
+        }
+        
+        document.addEventListener('fullscreenchange', () => {
+            const root = document.getElementById('root');
+            if (root.querySelector('.fullscreen-button')) {
+                renderFullscreenButton(root);
+            }
+        });
+        
+        function getInitialState() {
+            return {
+                screen: 'menu', time: 'day', character: null, creator: null, locationId: 'mos_eisley_cantina', credits: 100, inventory: [], quests: {}, companions: [], flags: {}, log: [], holonetNews: ['market_report'], ui: { activeTab: 'inventory', mobileTab: 'log', locationImages: {}, npcPortraits: {}, isTyping: false, availableActions: [], tappableActions: [], justMoved: false, selectedInventoryId: null, selectedQuestId: null, selectedCompanionId: null, fullscreenRequested: false }, modal: null
+            };
+        }
+
+        async function initGame() {
+            const embeddedDataEl = document.getElementById('embedded-save-data');
+            let loadedFromEmbed = false;
+            if (embeddedDataEl && embeddedDataEl.textContent.trim()) {
+                try {
+                    const savedData = JSON.parse(embeddedDataEl.textContent.trim());
+                    if (savedData && savedData.character) {
+                        gameState = savedData;
+                        loadedFromEmbed = true;
+                    }
+                } catch (e) {
+                    console.error("Failed to parse embedded save data:", e);
+                }
+            }
+
+            if (loadedFromEmbed) {
+                // Game is loaded, go directly to the game screen
+                gameState.screen = 'game';
+                render();
+                setTimeout(() => {
+                    const msg = 'Game loaded from file.';
+                    const cls = 'text-green-400';
+                    gameState.log.push({message: msg, className: cls});
+                    typeMessage(msg, cls);
+                }, 200);
+            } else {
+                gameState = getInitialState();
+                render();
+            }
+        }
+
+        function initCharacter() {
+            gameState = {
+                ...getInitialState(),
+                screen: 'creator',
+                character: {
+                    name: `${getRandomElement(nameData.first)} ${getRandomElement(nameData.last)}`,
+                    level: 1,
+                    xp: 0,
+                    xpToNextLevel: 100,
+                    attributePoints: 0,
+                    stats: { S: 5, P: 5, E: 5, C: 5, I: 5, A: 5, L: 5, HP: 50, MaxHP: 50, defense: 0 },
+                    equipped: { weapon: null, armor: null, gear: null },
+                    activeBuffs: [],
+                },
+                creator: {
+                    stage: 'class',
+                    class: null,
+                    background: null,
+                    subclass: null,
+                    race: null,
+                    faction: null
+                }
+            };
+            render();
+        }
+
+        // --- CORE GAME LOGIC ---
+        
+        async function processCommand(cmd) {
+            if (gameState.ui.isTyping || gameState.modal) return;
+            gameState.ui.isTyping = true;
+            const commandMessage = `> ${cmd}`;
+            const commandClass = 'text-amber-300';
+            gameState.log.push({ message: commandMessage, className: commandClass });
+            await addToLog(commandMessage, commandClass);
+
+            const lowerCmd = cmd.toLowerCase().trim();
+
+            // Find the best matching action from the available tappable actions
+            const commandWords = lowerCmd.split(' ').filter(w => !['to', 'with', 'the', 'a', 'an', 'at', 'from'].includes(w));
+            
+            const potentialActions = gameState.ui.tappableActions.map(action => {
+                const actionWords = action.name.toLowerCase().split(' ');
+                let score = 0;
+                // Score based on how many command words are in the action name
+                commandWords.forEach(word => {
+                    if (actionWords.some(aw => aw.includes(word))) {
+                        score++;
+                    }
+                });
+                return { action, score };
+            }).filter(item => item.score > 0);
+
+            let actionToExecute = null;
+            if (potentialActions.length > 0) {
+                potentialActions.sort((a, b) => b.score - a.score);
+                // The best match must have a score equal to the number of keywords in the command
+                if (potentialActions[0].score >= commandWords.length) {
+                    actionToExecute = potentialActions[0].action;
+                }
+            }
+
+            if (actionToExecute) {
+                if (actionToExecute.target) {
+                    await moveTo(actionToExecute.target);
+                } else if (actionToExecute.action) {
+                    await handleAction(actionToExecute.action);
+                }
+            } else {
+                const errorMessage = `I don't understand "${cmd}". Try one of the available actions.`;
+                const errorClass = 'text-red-400';
+                gameState.log.push({ message: errorMessage, className: errorClass });
+                await typeMessage(errorMessage, errorClass);
+            }
+
+            gameState.ui.isTyping = false;
+        }
+
+        async function moveTo(locationId) {
+            gameState.locationId = locationId;
+            gameState.ui.justMoved = true;
+            await typeCurrentLocationDescription();
+            updateCharacterSheet();
+            updateInteractivePanel();
+            updateLocationImage();
+        }
+
+        async function handleAction(action) {
+            if (!action || !action.type) return;
+
+            switch(action.type) {
+                case 'startDialogue':
+                    await startDialogue(action.npcId, action.nodeId);
+                    break;
+                case 'startTrade':
+                    startTrade(action.vendorId);
+                    break;
+                case 'playSabacc':
+                    await playSabacc(action.ante || 10);
+                    break;
+                case 'startHoloNet':
+                    await startHoloNet();
+                    break;
+                case 'rest':
+                    await rest();
+                    break;
+                // Add more generic actions here if needed
+            }
+        }
+
+        function startTrade(vendorId) {
+            if (!vendors[vendorId]) {
+                console.error(`Vendor ${vendorId} not found.`);
+                return;
+            }
+            gameState.modal = {
+                type: 'vendor',
+                vendorId: vendorId,
+                activeTab: 'buy',
+                selectedItemId: null
+            };
+            renderVendorModal();
+        }
+
+        async function playSabacc(ante = 10) {
+            const msg = `Sabacc is not yet implemented. You wisely hold on to your ${ante} credits.`;
+            const cls = 'text-yellow-400';
+            gameState.log.push({ message: msg, className: cls });
+            await typeMessage(msg, cls);
+        }
+        
+        async function rest() {
+            const safehouseInterior = locations['player_safehouse_interior'];
+            if (gameState.locationId !== 'player_safehouse_interior') {
+                const cantRestMessage = "You can't rest here.";
+                const cantRestClass = 'text-yellow-400';
+                gameState.log.push({ message: cantRestMessage, className: cantRestClass });
+                await typeMessage(cantRestMessage, cantRestClass);
+                return;
+            }
+
+            gameState.time = gameState.time === 'day' ? 'night' : 'day';
+            gameState.character.stats.HP = gameState.character.stats.MaxHP;
+            if (gameState.companions.length > 0) {
+                gameState.companions.forEach(c => {
+                    const companionData = companions[c.id];
+                    c.stats.HP = companionData.stats.MaxHP;
+                });
+            }
+            
+            const restMessage = `You rest until ${gameState.time}. Your party's health has been fully restored.`;
+            const restClass = 'text-green-400';
+            gameState.log.push({ message: restMessage, className: restClass });
+            await typeMessage(restMessage, restClass);
+            updateCharacterSheet();
+            // After resting, time of day changed, so we need to re-evaluate the location
+            gameState.ui.justMoved = true; // Treat it like a move to force re-description
+            await typeCurrentLocationDescription();
+            updateLocationImage();
+        }
+        
+        async function typeCurrentLocationDescription() {
+            const location = locations[gameState.locationId];
+            const isNight = gameState.time === 'night';
+            const description = isNight && location.description_night ? location.description_night : location.description;
+
+            const logHistory = document.getElementById('log-history');
+            if (logHistory) logHistory.innerHTML = '';
+
+            const mobileActionBar = document.getElementById('mobile-action-bar');
+            if (mobileActionBar) mobileActionBar.classList.remove('visible');
+
+            gameState.log = [];
+            gameState.ui.justMoved = false;
+
+            const locationNameClass = 'font-bold text-xl text-amber-400';
+            gameState.log.push({ message: location.name, className: locationNameClass });
+            await typeMessage(location.name, locationNameClass);
+
+            const descriptionClass = 'text-gray-300';
+            gameState.log.push({ message: description, className: descriptionClass });
+            await typeMessage(description, descriptionClass);
+            
+            await updateTappableActions();
+
+            // Restore typeable command list for desktop
+            if (window.innerWidth > 768) {
+                 if (gameState.ui.tappableActions.length > 0) {
+                    const actionsList = gameState.ui.tappableActions.map(a => a.name).join(' | ');
+                    const availableActionsMessage = `<span class="text-gray-500">You can:</span> ${actionsList}`;
+                    const availableActionsClass = 'text-cyan-400';
+                    await typeMessage(availableActionsMessage, availableActionsClass);
+                }
+            }
+            
+            if (mobileActionBar) mobileActionBar.classList.add('visible');
+        }
+
+        async function updateLocationImage() {
+            const location = locations[gameState.locationId];
+            const imageContainer = document.getElementById('location-image');
+            if (!imageContainer) return;
+
+            // Always show spinner while deciding
+            imageContainer.innerHTML = `<div class="w-full h-full flex items-center justify-center bg-black"><div class="spinner"></div></div>`;
+
+            // Offline mode: always use static image URL.
+            const imageUrl = location.staticImageUrl || 'https://storage.googleapis.com/aistudio-public/projects/meet-gemini/2-24/convo-background-3.jpg';
+
+            // Update cache and display the final image
+            gameState.ui.locationImages[location.id] = imageUrl;
+            if (document.getElementById('location-image') && gameState.locationId === location.id) {
+                 document.getElementById('location-image').innerHTML = `<img src="${imageUrl}" class="w-full h-full object-cover animate-fade-in" alt="${location.name}">`;
+            }
+        }
+        
+        async function updateTappableActions() {
+            const location = locations[gameState.locationId];
+            const mobileContainer = document.getElementById('mobile-action-bar');
+            const logContainer = document.getElementById('log-history');
+
+            if(mobileContainer) mobileContainer.innerHTML = '';
+
+            let actions = [];
+            
+            if (location.actions) actions.push(...location.actions.map(a => ({...a})));
+            if (location.timeSensitiveActions) location.timeSensitiveActions.forEach(tsa => { if (tsa.time === gameState.time) actions.push(tsa); });
+            if (location.conditionalActions) location.conditionalActions.forEach(ca => { if (checkConditions(ca.conditions)) actions.push(ca.action); });
+            if (location.questActions) location.questActions.forEach(qa => { const quest = gameState.quests[qa.questId]; if (quest && quest.stage === qa.stage) { if (!qa.class || qa.class === gameState.character.class) actions.push(qa.action); }});
+
+            if (gameState.flags.player_owns_garage) {
+                const garageAction = actions.find(a => a.target === 'swoop_garage');
+                if (garageAction) {
+                    garageAction.name = 'Head to Your Hideout';
+                    garageAction.target = 'player_safehouse_garage';
+                }
+            }
+
+            if (location.npcs && location.npcs.length > 0) location.npcs.forEach(npcId => { const npc = npcs[npcId]; if (npc) actions.push({ name: `Talk to ${npc.name}`, action: { type: 'startDialogue', npcId: npc.id }});});
+
+            gameState.ui.tappableActions = actions;
+            
+            if (actions.length > 0 && mobileContainer) {
+                let mobileButtonsHtml = '';
+                for (const action of actions) {
+                    const isQuestAction = action.action && (action.action.type === 'startDialogue' || action.action.type === 'sceneTransition');
+                    const buttonHtml = `<button class="tappable-action-button ${isQuestAction ? 'quest' : ''}" data-command="${action.name}">${action.name}</button>`;
+                    mobileButtonsHtml += buttonHtml;
+                }
+                mobileContainer.innerHTML = mobileButtonsHtml;
+                mobileContainer.querySelectorAll('.tappable-action-button').forEach(button => {
+                    button.onclick = () => processCommand(button.dataset.command);
+                });
+            }
+        }
+        
+        async function addToLog(message, className = 'text-gray-200', isGameAction = false) {
+             return new Promise(resolve => {
+                const logHistory = document.getElementById('log-history');
+                if (logHistory) {
+                    const entry = document.createElement('div');
+                    if(className) entry.className = className;
+                    entry.innerHTML = message;
+                    logHistory.appendChild(entry);
+                    logHistory.scrollTop = logHistory.scrollHeight;
+                }
+                
+                if (!isGameAction) {
+                    const dialogueLog = document.getElementById('dialogue-log-content');
+                    if (dialogueLog) {
+                        const entry = document.createElement('div');
+                        if (className) entry.className = className;
+                        entry.innerHTML = message;
+                        dialogueLog.appendChild(entry);
+                        dialogueLog.scrollTop = dialogueLog.scrollHeight;
+                    }
+                }
+
+                resolve();
+            });
+        }
+        
+        async function typeMessage(message, className) {
+            return new Promise(resolve => {
+                const logHistory = document.getElementById('log-history');
+                
+                const dialogueLog = document.getElementById('dialogue-log-content');
+                if (dialogueLog) {
+                    const entry = document.createElement('div');
+                    if (className) entry.className = className;
+                    entry.innerHTML = message;
+                    dialogueLog.appendChild(entry);
+                    dialogueLog.scrollTop = dialogueLog.scrollHeight;
+                }
+                
+                if (!logHistory) {
+                    resolve();
+                    return;
+                }
+
+                const entry = document.createElement('div');
+                entry.className = className;
+                const textSpan = document.createElement('span');
+                const cursorSpan = document.createElement('span');
+                cursorSpan.className = 'blinking-cursor';
+                cursorSpan.innerHTML = '&#9608;';
+                entry.appendChild(textSpan);
+                entry.appendChild(cursorSpan);
+                logHistory.appendChild(entry);
+
+                let i = 0;
+                const speed = 10; 
+
+                function type() {
+                    if (i < message.length) {
+                        textSpan.innerHTML += message.charAt(i);
+                        i++;
+                        logHistory.scrollTop = logHistory.scrollHeight;
+                        typewriterTimeout = setTimeout(type, speed);
+                    } else {
+                        cursorSpan.remove();
+                        resolve();
+                    }
+                }
+                type();
+            });
+        }
+        
+        // --- CHARACTER & STATS ---
+        
+        function finalizeCharacter() {
+            const creator = gameState.creator;
+            let character = { ...gameState.character };
+            let finalStats = { ...character.stats };
+            let inventory = [ items['datapad'] ];
+            let credits = 100;
+
+            const chosenClass = classes[creator.class];
+            Object.keys(chosenClass.statBonuses).forEach(stat => {
+                finalStats[stat] += chosenClass.statBonuses[stat];
+            });
+            if (items[chosenClass.startItem].type === 'currency') {
+                 credits += items[chosenClass.startItem].value;
+            } else {
+                inventory.push(items[chosenClass.startItem]);
+            }
+
+            const chosenBg = backgrounds[creator.background];
+            if (chosenBg.bonus.type === 'stat') {
+                finalStats[chosenBg.bonus.stat] += chosenBg.bonus.value;
+            } else if (chosenBg.bonus.type === 'credits') {
+                credits += chosenBg.bonus.value;
+            }
+
+            const chosenSubclass = subclasses[creator.class][creator.subclass];
+            Object.keys(chosenSubclass.bonus).forEach(stat => {
+                finalStats[stat] += chosenSubclass.bonus[stat];
+            });
+
+            const chosenRace = races[creator.race];
+            Object.keys(chosenRace.bonus).forEach(stat => {
+                finalStats[stat] += chosenRace.bonus[stat];
+            });
+            
+            character.class = creator.class;
+            character.race = creator.race;
+            character.faction = creator.faction;
+            character.stats = finalStats;
+
+            character.stats.MaxHP = 50 + (character.stats.E * 5);
+            character.stats.HP = character.stats.MaxHP;
+
+            gameState.character = character;
+            gameState.credits = credits;
+            gameState.inventory = inventory;
+            
+            // This ensures the game proceeds to the main gameplay screen after character creation.
+            gameState.screen = 'game';
+            render();
+            setTimeout(typeCurrentLocationDescription, 100);
+        }
+
+        async function startQuest(questId) {
+            if (!gameState.quests[questId]) {
+                gameState.quests[questId] = { id: questId, stage: 0, completed: false };
+                const questData = quests[questId];
+                if (questData) {
+                    const msg = `New Quest: ${questData.name}`;
+                    const cls = 'text-yellow-300 font-bold';
+                    gameState.log.push({ message: msg, className: cls });
+                    await typeMessage(msg, cls);
+                }
+            }
+        }
+        
+        async function updateQuestStage(questId, stage) {
+             if (gameState.quests[questId]) {
+                gameState.quests[questId].stage = stage;
+                const questData = quests[questId];
+                const stageData = questData.stages[stage];
+                if (questData && stageData) {
+                    const msg1 = `Quest Updated: ${questData.name}`;
+                    const cls1 = 'text-yellow-300 font-bold';
+                    gameState.log.push({ message: msg1, className: cls1 });
+                    await typeMessage(msg1, cls1);
+                    
+                    const msg2 = stageData.description;
+                    const cls2 = 'text-yellow-200';
+                    gameState.log.push({ message: msg2, className: cls2 });
+                    await typeMessage(msg2, cls2);
+                }
+            }
+        }
+        
+        function completeQuestStage(questId, stage) {
+             if (gameState.quests[questId] && gameState.quests[questId].stage < stage) {
+                updateQuestStage(questId, stage);
+            }
+        }
+        
+        async function completeQuest(questId) {
+            if (gameState.quests[questId] && !gameState.quests[questId].completed) {
+                gameState.quests[questId].completed = true;
+                const questData = quests[questId];
+                if (questData) {
+                    const msg = `Quest Completed: ${questData.name}`;
+                    const cls = 'text-green-400 font-bold';
+                    gameState.log.push({ message: msg, className: cls });
+                    await typeMessage(msg, cls);
+
+                    if (questData.xpReward) {
+                        await addXP(questData.xpReward);
+                    }
+                }
+            }
+        }
+        
+        async function addXP(amount) {
+            gameState.character.xp += amount;
+            const msg = `You gain ${amount} XP.`;
+            const cls = 'text-purple-400';
+            gameState.log.push({ message: msg, className: cls });
+            await typeMessage(msg, cls);
+
+            if (gameState.character.xp >= gameState.character.xpToNextLevel) {
+                await levelUp();
+            }
+            updateCharacterSheet();
+        }
+        
+        async function levelUp() {
+            gameState.character.level++;
+            gameState.character.xp -= gameState.character.xpToNextLevel;
+            gameState.character.xpToNextLevel = Math.floor(gameState.character.xpToNextLevel * 1.5);
+            gameState.character.attributePoints += 1;
+            
+            gameState.character.stats.MaxHP += 10;
+            gameState.character.stats.HP = gameState.character.stats.MaxHP;
+            
+            const msg1 = `LEVEL UP! You are now level ${gameState.character.level}!`;
+            const cls1 = 'text-green-300 text-xl font-bold';
+            gameState.log.push({ message: msg1, className: cls1 });
+            await typeMessage(msg1, cls1);
+            
+            const msg2 = `You have ${gameState.character.attributePoints} attribute point to spend.`;
+            const cls2 = 'text-green-300';
+            gameState.log.push({ message: msg2, className: cls2 });
+            await typeMessage(msg2, cls2);
+            updateCharacterSheet();
+        }
+
+        // --- DIALOGUE ENGINE ---
+
+        async function startDialogue(npcId, startNodeId = 'start') {
+            const npc = npcs[npcId];
+            if (!npc) return;
+
+            if (npc.dialogueQuestChecks) {
+                for (const check of npc.dialogueQuestChecks) {
+                    const quest = gameState.quests[check.questId];
+                    if (quest) {
+                        if (quest.completed && check.completedNode) {
+                            startNodeId = check.completedNode;
+                            break;
+                        }
+                        // Check for specific stage FIRST
+                        if (check.stage !== undefined && quest.stage === check.stage && check.node) {
+                            startNodeId = check.node;
+                            break;
+                        }
+                        if (!quest.completed && quest.stage >= 0 && check.activeNode) {
+                            startNodeId = check.activeNode;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            gameState.modal = { type: 'dialogue', npcId, currentNodeId: startNodeId };
+            await renderDialogueModal();
+        }
+
+        async function handleDialogueChoice(choice) {
+            if (choice.action) {
+                await processDialogueAction(choice.action);
+            }
+
+            if (choice.leadsTo === 'end' || !choice.leadsTo) {
+                closeModal();
+            } else {
+                gameState.modal.currentNodeId = choice.leadsTo;
+                await renderDialogueModal();
+            }
+        }
+        
+        async function processDialogueAction(action) {
+            switch(action.type) {
+                case 'startQuest':
+                    await startQuest(action.questId);
+                    break;
+                case 'updateQuestStage':
+                    await updateQuestStage(action.questId, action.stage);
+                    break;
+                 case 'completeQuestStage':
+                    await completeQuestStage(action.questId, action.stage);
+                    break;
+                case 'completeQuest':
+                    await completeQuest(action.questId);
+                    break;
+                case 'removeItem':
+                    removeItem(action.itemId);
+                    break;
+                case 'addNpc':
+                    if (!locations[action.locationId].npcs.includes(action.npcId)) {
+                        locations[action.locationId].npcs.push(action.npcId);
+                    }
+                    break;
+                case 'removeNpc':
+                     const locId = Object.keys(locations).find(id => locations[id].npcs.includes(action.npcId));
+                     if(locId) {
+                         locations[locId].npcs = locations[locId].npcs.filter(id => id !== action.npcId);
+                     }
+                    break;
+                case 'addCompanion':
+                    await addCompanion(action.companionId);
+                    break;
+                case 'setFlag':
+                    gameState.flags[action.flag] = action.value;
+                    break;
+                case 'addNews':
+                     if (!gameState.holonetNews.includes(action.storyId)) {
+                        gameState.holonetNews.push(action.storyId);
+                     }
+                    break;
+                case 'multi':
+                    for (const subAction of action.actions) {
+                        await processDialogueAction(subAction);
+                    }
+                    break;
+                case 'startCombat':
+                    startCombat(action.enemyId);
+                    break;
+                case 'startDialogue':
+                    await closeModal();
+                    await startDialogue(action.npcId, action.nodeId);
+                    break;
+                case 'sceneTransition':
+                    await closeModal();
+                    await moveTo(action.locationId);
+                    if (action.flag) gameState.flags[action.flag.key] = action.flag.value;
+                    await startDialogue(action.npcId, action.nodeId);
+                    break;
+                 case 'buyItem':
+                     if (action.cost) gameState.credits -= action.cost;
+                     if (action.itemId) await addItem(action.itemId, 1, false);
+                     updateCharacterSheet();
+                    break;
+                 case 'skillCheck':
+                     const statValue = gameState.character.stats[action.stat];
+                     const roll = Math.floor(Math.random() * 10) + 1;
+                     const total = roll + statValue;
+                     
+                     const checkMessage = `[${specialNames[action.stat]} Check: ${total} vs ${action.difficulty}]`;
+                     const checkClass = 'text-cyan-300';
+                     await typeMessageIntoElement(document.getElementById('dialogue-npc-text'), checkMessage, checkClass);
+
+                     if (total >= action.difficulty) {
+                         gameState.modal.currentNodeId = action.success;
+                         await typeMessageIntoElement(document.getElementById('dialogue-npc-text'), ' Success!', 'text-green-400');
+                     } else {
+                         gameState.modal.currentNodeId = action.failure;
+                         await typeMessageIntoElement(document.getElementById('dialogue-npc-text'), ' Failure.', 'text-red-400');
+                     }
+                     // Use a timeout to allow the player to read the result before the next node loads
+                     setTimeout(() => renderDialogueModal(), 1000);
+                     return; 
+            }
+            updateInteractivePanel();
+        }
+
+        function checkConditions(conditions) {
+            return conditions.every(cond => {
+                switch(cond.type) {
+                    case 'hasItem': return hasItem(cond.itemId);
+                    case 'hasCredits': return gameState.credits >= cond.amount;
+                    case 'playerClass': return gameState.character.class === cond.class;
+                    case 'questStage': return gameState.quests[cond.questId]?.stage === cond.stage;
+                    case 'quest_is_active': return gameState.quests[cond.questId] && !gameState.quests[cond.questId].completed;
+                    case 'quest_not_started': return !gameState.quests[cond.questId];
+                    case 'flag_is_true': return gameState.flags[cond.flag] === true;
+                    case 'flag_is_not_set': return gameState.flags[cond.flag] === undefined;
+                    default: return true;
+                }
+            });
+        }
+        
+        function hasItem(itemId) {
+            return gameState.inventory.some(item => item.id === itemId);
+        }
+        
+        async function addItem(itemId, quantity = 1, showMessage = true) {
+            const itemData = items[itemId];
+            if (!itemData) return;
+            
+            const existingItem = gameState.inventory.find(i => i.id === itemId && itemData.stackable);
+            if (existingItem) {
+                existingItem.quantity += quantity;
+            } else {
+                gameState.inventory.push({ ...itemData, quantity: quantity });
+            }
+            if (showMessage) {
+                const msg = `Added ${itemData.name} to inventory.`;
+                const cls = 'text-green-300';
+                gameState.log.push({ message: msg, className: cls });
+                await typeMessage(msg, cls);
+            }
+            updateInteractivePanel();
+        }
+
+        function removeItem(itemId, quantity = 1) {
+            const itemIndex = gameState.inventory.findIndex(i => i.id === itemId);
+            if (itemIndex > -1) {
+                const item = gameState.inventory[itemIndex];
+                item.quantity -= quantity;
+                if (item.quantity <= 0) {
+                    gameState.inventory.splice(itemIndex, 1);
+                }
+            }
+            updateInteractivePanel();
+        }
+        
+        async function addCompanion(companionId) {
+            if (!gameState.companions.find(c => c.id === companionId)) {
+                const companionData = JSON.parse(JSON.stringify(companions[companionId])); 
+                gameState.companions.push(companionData);
+                const msg = `${companionData.name} has joined you.`;
+                const cls = 'text-blue-400 font-bold';
+                gameState.log.push({ message: msg, className: cls });
+                await typeMessage(msg, cls);
+            }
+             updateInteractivePanel();
+        }
+
+        function closeModal() {
+            gameState.modal = null;
+            const modalBackdrop = document.querySelector('.dialogue-modal-backdrop, .combat-modal-backdrop, .vendor-modal-backdrop, .sabacc-modal-backdrop, .holonet-modal-backdrop');
+            if (modalBackdrop) {
+                modalBackdrop.remove();
+            }
+            updateTappableActions();
+        }
+
+        // --- AI IMAGE GENERATION (Disabled for Offline Play) ---
+        async function generateImage(description, subject) {
+            // Dynamic image generation has been removed for offline play.
+            return null;
+        }
+
+        async function generateNpcPortrait(npcId) {
+            // Dynamic image generation has been removed for offline play.
+            return null;
+        }
+        
+        // --- SAVE/LOAD ---
+        async function saveGameToHtml() {
+            const stateString = JSON.stringify(gameState);
+            const htmlContent = document.documentElement.outerHTML.replace(
+                /<script id="embedded-save-data" type="application\/json">.*?<\/script>/,
+                `<script id="embedded-save-data" type="application/json">${stateString}<\/script>`
+            );
+            const blob = new Blob([htmlContent], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const safeName = gameState.character.name.replace(/\s+/g, '_');
+            a.download = `TheOuterRim_${safeName}_Lvl${gameState.character.level}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            const msg = 'Game saved to HTML file.';
+            const cls = 'text-green-400';
+            await typeMessage(msg, cls);
+        }
+        
+        // --- UI RENDER & UPDATE ---
+        function updateMobileTabState() {
+            const mobileTab = gameState.ui.mobileTab || 'log';
+            const gameGrid = document.querySelector('.game-grid');
+            if (!gameGrid) return;
+        
+            document.querySelectorAll('.mobile-tab-button').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === mobileTab);
+            });
+        
+            gameGrid.classList.remove('show-log', 'show-character', 'show-interactive');
+            gameGrid.classList.add(`show-${mobileTab}`);
+        }
+
+        // --- RENDER FUNCTIONS (UI Components) ---
+        function renderMainMenu(container) {
+            container.innerHTML = `
+                <div id="main-menu-container" class="flex flex-col items-center justify-center h-full bg-cover bg-center" style="background-image: url('https://storage.googleapis.com/aistudio-public/projects/meet-gemini/2-24/convo-background-3.jpg');">
+                    <div class="text-center animate-fade-in">
+                        <h1 class="text-6xl md:text-8xl font-title text-amber-400 title-outline">The Outer Rim</h1>
+                        <h2 class="text-2xl md:text-3xl font-title text-amber-400 mb-12">A Star Wars Story</h2>
+                        <div class="space-y-4">
+                             <button id="new-game-btn" class="game-button bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 px-10 rounded text-lg">New Game</button>
+                             <button id="load-game-btn" class="game-button bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-10 rounded text-lg">Load from File</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('new-game-btn').onclick = () => {
+                gameState.screen = 'welcome';
+                render();
+            };
+            document.getElementById('load-game-btn').onclick = () => {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.html';
+                input.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = (event) => {
+                            const html = event.target.result;
+                            const doc = new DOMParser().parseFromString(html, 'text/html');
+                            const saveDataScript = doc.getElementById('embedded-save-data');
+                            if (saveDataScript && saveDataScript.textContent) {
+                                try {
+                                    const savedData = JSON.parse(saveDataScript.textContent);
+                                    if(savedData && savedData.character) {
+                                        gameState = savedData;
+                                        gameState.screen = 'game';
+                                        render();
+                                    } else {
+                                        alert('Invalid save file.');
+                                    }
+                                } catch (err) {
+                                    alert('Could not parse save data from file.');
+                                    console.error(err);
+                                }
+                            } else {
+                                alert('Could not find save data in the selected file.');
+                            }
+                        };
+                        reader.readAsText(file);
+                    }
+                };
+                input.click();
+            };
+        }
+        
+        function renderWelcomeScreen(container) {
+            container.innerHTML = `
+                <div id="welcome-container" class="flex flex-col items-center justify-center h-full text-center p-4">
+                     <div class="max-w-3xl animate-fade-in">
+                        <div class="border-t border-b border-gray-700 my-4 py-4">
+                            <h2 class="text-3xl font-title text-amber-300 mb-2">Welcome to the Outer Rim</h2>
+                            <p class="text-lg mb-2 text-gray-300">You are a fugitive, stranded on the forgotten desert world of Tatooine. You carry a secret that could tip the scales of the Galactic Civil War, but the memory of how you got it is a fractured nightmare.</p>
+                            <p class="text-lg mb-2 text-gray-300">Hunted by the Empire and the galaxy's most ruthless bounty hunters, you must navigate wretched hives of scum and villainy to survive. Your choices will define you: will you be a feared warrior, a charming rogue, or a hidden force-sensitive exile?</p>
+                            <p class="text-lg mb-4 text-gray-300">Forge alliances, uncover conspiracies, and decide your fate. Your story begins now.</p>
+                        </div>
+                        
+                        <button id="continue-welcome-btn" class="game-button bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-8 rounded">Begin Your Journey</button>
+                    </div>
+                </div>
+            `;
+             document.getElementById('continue-welcome-btn').onclick = () => {
+                gameState.screen = 'preloading';
+                render();
+            };
+        }
+        
+        function renderPreloadingScreen(container) {
+            container.innerHTML = `
+                 <div id="preloading-container" class="flex flex-col items-center justify-center h-full text-center p-4">
+                    <div class="max-w-3xl animate-fade-in">
+                        <h1 class="text-4xl font-title text-amber-400 mb-6">Igniting the Hyperdrive...</h1>
+                        <p class="text-lg mb-8 text-gray-300">Loading assets for your journey. This may take a moment...</p>
+                        <div class="flex justify-center"><div class="spinner"></div></div>
+                        <p id="preload-status" class="mt-4 text-gray-400">Loading...</p>
+                    </div>
+                </div>
+            `;
+            
+            // In offline mode, we just show this screen for a moment before starting the cutscene.
+            setTimeout(() => {
+                gameState.screen = 'cutscene';
+                render();
+            }, 1500);
+        }
+
+        function renderCutscene(container) {
+             let slideIndex = 0;
+
+            const updateSlide = () => {
+                const slide = cutscene[slideIndex];
+                if (slide.isTitleSlide) {
+                     container.innerHTML = `
+                        <div class="flex flex-col items-center justify-center h-full bg-cover bg-center animate-fade-in" style="background-image: url('${slide.imageUrl}');">
+                            <div class="text-center">
+                                <h1 class="text-6xl md:text-8xl font-title text-amber-400 title-outline">The Outer Rim</h1>
+                                <h2 class="text-2xl md:text-3xl font-title text-amber-400 mb-12">A Star Wars Story</h2>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                     container.innerHTML = `
+                        <div class="flex items-end justify-center h-full bg-cover bg-center p-8 md:p-12 animate-fade-in" style="background-image: url('${slide.imageUrl}');">
+                            <p class="text-xl md:text-2xl text-white text-center max-w-4xl bg-black bg-opacity-60 p-6 rounded-lg cutscene-text-fade">${slide.text}</p>
+                        </div>
+                    `;
+                }
+            };
+            
+            const nextSlide = () => {
+                slideIndex++;
+                if (slideIndex < cutscene.length) {
+                    updateSlide();
+                } else {
+                    document.removeEventListener('click', nextSlide);
+                    document.removeEventListener('keydown', keyHandler);
+                    initCharacter();
+                }
+            };
+            
+            const keyHandler = (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    nextSlide();
+                }
+            };
+
+            updateSlide();
+            setTimeout(() => {
+                document.addEventListener('click', nextSlide);
+                document.addEventListener('keydown', keyHandler);
+            }, 500);
+        }
+
+        function renderCreator(container) {
+            const { stage, class: selectedClass, background, subclass, race, faction } = gameState.creator;
+
+            let content = '';
+            let title = '';
+            let canProceed = false;
+            let options = [];
+            let selectedOption = null;
+            let contentAlignmentClasses = 'items-center justify-center'; // Default
+
+            switch (stage) {
+                case 'class':
+                    title = 'Choose your Class';
+                    canProceed = !!selectedClass;
+                    options = Object.entries(classes).map(([key, data]) => ({ key, ...data, bonusText: Object.entries(data.statBonuses).map(([stat, val]) => `+${val} ${specialNames[stat]}`).join(', ') }));
+                    selectedOption = selectedClass;
+                    break;
+                case 'background':
+                    title = 'Choose your Background';
+                    canProceed = !!background;
+                    options = Object.entries(backgrounds).map(([key, data]) => ({ key, ...data, bonusText: data.bonus.type === 'stat' ? `+${data.bonus.value} ${specialNames[data.bonus.stat]}` : `+${data.bonus.value} Credits` }));
+                    selectedOption = background;
+                    break;
+                case 'subclass':
+                    title = 'Choose your Specialization';
+                    canProceed = !!subclass;
+                    options = Object.entries(subclasses[selectedClass]).map(([key, data]) => ({ key, ...data, bonusText: Object.entries(data.bonus).map(([stat, val]) => `+${val} ${specialNames[stat]}`).join(', ') }));
+                    selectedOption = subclass;
+                    break;
+                case 'race':
+                    title = 'Choose your Species';
+                    canProceed = !!race;
+                    options = Object.entries(races).map(([key, data]) => ({ key, ...data, bonusText: Object.entries(data.bonus).map(([stat, val]) => `+${val} ${specialNames[stat]}`).join(', ') }));
+                    selectedOption = race;
+                    contentAlignmentClasses = 'items-start justify-start pt-4'; // Align to top for scrolling and fix hover bug
+                    break;
+                case 'faction':
+                    title = 'Choose your Faction Allegiance';
+                    canProceed = !!faction;
+                    options = Object.entries(factions).map(([key, data]) => ({ key, ...data, bonusText: data.bonus_desc }));
+                    selectedOption = faction;
+                    break;
+                case 'name':
+                    title = 'Finalize your Character';
+                    canProceed = gameState.character.name.trim().length > 0;
+                    content = `
+                        <div class="max-w-md mx-auto">
+                            <h4 class="text-xl font-bold text-amber-400 mb-2">Character Name</h4>
+                            <input type="text" id="char-name" value="${gameState.character.name}" class="bg-gray-800 border-2 border-gray-600 rounded px-3 py-2 text-lg w-full focus:border-amber-500 focus:outline-none">
+                            <button id="random-name-btn" class="mt-2 w-full text-sm bg-gray-700 hover:bg-gray-600 rounded p-2">Randomize</button>
+                            <div class="mt-6 p-4 bg-gray-900 rounded-lg border border-gray-700">
+                                <h3 class="text-xl font-title text-amber-400 border-b border-gray-600 pb-2 mb-4">Summary</h3>
+                                <div class="space-y-1 text-sm">
+                                    <p><span class="text-gray-400">Class:</span> ${classes[selectedClass].name}</p>
+                                    <p><span class="text-gray-400">Background:</span> ${backgrounds[background].name}</p>
+                                    <p><span class="text-gray-400">Specialization:</span> ${subclasses[selectedClass][subclass].name}</p>
+                                    <p><span class="text-gray-400">Species:</span> ${races[race].name}</p>
+                                    <p><span class="text-gray-400">Allegiance:</span> ${factions[faction].name}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    break;
+            }
+
+            if (stage !== 'name') {
+                content = `
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        ${options.map(opt => `
+                            <div class="creator-choice-box ${selectedOption === opt.key ? 'selected' : ''}" data-choice="${opt.key}">
+                                <h3 class="text-xl font-bold ${selectedOption === opt.key ? 'text-blue-300' : 'text-amber-400'}">${opt.name}</h3>
+                                <p class="text-gray-300 mt-2 text-sm flex-grow">${opt.description}</p>
+                                <div class="bonus-display text-sm text-green-400">
+                                    Bonus: ${opt.bonusText}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <div class="h-full flex flex-col p-4 md:p-8">
+                    <div class="text-center mb-8">
+                        <h1 class="text-5xl font-title text-amber-400">${title}</h1>
+                    </div>
+                    <div class="flex-grow overflow-y-auto custom-scrollbar pr-4 flex ${contentAlignmentClasses}">
+                        ${content}
+                    </div>
+                    <div class="flex-shrink-0 flex justify-between items-center mt-8 pt-6 border-t border-gray-700">
+                        <button id="creator-back-btn" class="game-button bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-8 rounded text-lg">Back</button>
+                        <button id="creator-next-btn" class="game-button bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-8 rounded text-lg" ${!canProceed ? 'disabled' : ''}>
+                           ${stage === 'name' ? 'Embark' : 'Next'}
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.querySelectorAll('.creator-choice-box').forEach(box => {
+                box.onclick = () => {
+                    gameState.creator[stage] = box.dataset.choice;
+                    renderCreator(container);
+                };
+            });
+
+            if (stage === 'name') {
+                const nameInput = document.getElementById('char-name');
+                const nextBtn = document.getElementById('creator-next-btn');
+                
+                nameInput.oninput = (e) => {
+                    gameState.character.name = e.target.value;
+                    nextBtn.disabled = gameState.character.name.trim().length === 0;
+                };
+                document.getElementById('random-name-btn').onclick = () => {
+                     gameState.character.name = `${getRandomElement(nameData.first)} ${getRandomElement(nameData.last)}`;
+                     nameInput.value = gameState.character.name;
+                     nextBtn.disabled = false;
+                };
+                nameInput.focus();
+                nameInput.select();
+            }
+
+            document.getElementById('creator-next-btn').onclick = () => {
+                const stages = ['class', 'background', 'subclass', 'race', 'faction', 'name', 'done'];
+                const currentIndex = stages.indexOf(gameState.creator.stage);
+                if (stages[currentIndex+1] === 'done') {
+                    finalizeCharacter();
+                } else {
+                    gameState.creator.stage = stages[currentIndex+1];
+                    renderCreator(container);
+                }
+            };
+            
+            document.getElementById('creator-back-btn').onclick = () => {
+                const stages = ['class', 'background', 'subclass', 'race', 'faction', 'name'];
+                const currentIndex = stages.indexOf(gameState.creator.stage);
+                if (currentIndex > 0) {
+                    gameState.creator.stage = stages[currentIndex-1];
+                    renderCreator(container);
+                } else {
+                    gameState.screen = 'welcome';
+                    render();
+                }
+            };
+        }
+        
+        function renderGameUI(container) {
+            if (!gameState.ui.fullscreenRequested && !document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.warn("Auto-fullscreen was blocked by the browser. A user interaction is required to enable it.");
+                });
+                gameState.ui.fullscreenRequested = true;
+            }
+
+            document.body.classList.add('game-active');
+            container.innerHTML = `
+                <div class="game-grid">
+                    <!-- Quadrant 1: Location Image -->
+                    <div id="location-image" class="grid-quadrant relative bg-black"></div>
+                    <!-- Quadrant 2: Character Sheet -->
+                    <div id="character-sheet" class="grid-quadrant p-3 overflow-y-auto custom-scrollbar bg-gray-900"></div>
+                    <!-- Quadrant 3: Log -->
+                    <div class="grid-quadrant flex flex-col relative bg-gray-900">
+                        <div id="log-history" class="custom-scrollbar p-3"></div>
+                        <form id="command-form" class="desktop-only p-3 pt-2 border-t border-gray-700">
+                            <span class="text-amber-300 mr-2">&gt;</span>
+                            <input type="text" id="command-input" autocomplete="off" placeholder="Type your command...">
+                        </form>
+                        <div id="mobile-action-bar" class="mobile-only"></div>
+                    </div>
+                    <!-- Quadrant 4: Interactive Panel -->
+                    <div id="interactive-panel" class="grid-quadrant p-3 flex flex-col bg-gray-900"></div>
+                </div>
+                <div id="modal-container"></div>
+                <div class="mobile-only">
+                     <div class="mobile-tab-bar">
+                        <button class="mobile-tab-button" data-tab="log">LOG</button>
+                        <button class="mobile-tab-button" data-tab="character">CHARACTER</button>
+                        <button class="mobile-tab-button" data-tab="interactive">DATA</button>
+                    </div>
+                </div>
+            `;
+            
+            setTimeout(() => {
+                const commandForm = document.getElementById('command-form');
+                if (commandForm) {
+                    commandForm.onsubmit = (e) => {
+                        e.preventDefault();
+                        const input = document.getElementById('command-input');
+                        if (input.value.trim()) {
+                            processCommand(input.value.trim());
+                            input.value = '';
+                        }
+                    };
+                }
+
+                const logHistoryEl = document.getElementById('log-history');
+                if (logHistoryEl) {
+                    logHistoryEl.innerHTML = '';
+                    gameState.log.forEach(entry => {
+                        const el = document.createElement('div');
+                        el.className = entry.className;
+                        el.innerHTML = entry.message;
+                        logHistoryEl.appendChild(el);
+                    });
+                    logHistoryEl.scrollTop = logHistoryEl.scrollHeight;
+                }
+                
+                document.querySelectorAll('.mobile-tab-button').forEach(btn => {
+                    btn.onclick = () => {
+                        gameState.ui.mobileTab = btn.dataset.tab;
+                        updateMobileTabState();
+                    };
+                });
+                updateMobileTabState();
+
+                updateCharacterSheet();
+                updateInteractivePanel();
+                updateLocationImage();
+            }, 0);
+        }
+
+        function updateCharacterSheet() {
+            const container = document.getElementById('character-sheet');
+            if (!container || !gameState.character) return;
+
+            const { name, level, xp, xpToNextLevel, stats, attributePoints } = gameState.character;
+            const xpPercent = (xp / xpToNextLevel) * 100;
+
+            const timeIcon = gameState.time === 'day' 
+                ? `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-yellow-300"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`
+                : `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-300"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
+            
+            let statsHtml = AllStats.map(key => `
+                <div class="flex items-baseline justify-between">
+                    <span class="font-bold text-gray-400">${specialNames[key]}</span>
+                    <div class="flex-grow border-b border-dotted border-gray-700 mx-2"></div>
+                    <span class="text-xl font-bold">${stats[key]}</span>
+                </div>
+            `).join('');
+            
+            let levelUpButton = attributePoints > 0 ? `<button id="level-up-btn" class="game-button w-full mt-4 bg-amber-600 hover:bg-amber-500 text-white font-bold py-2 rounded text-base level-up-button-glow">Spend Points (${attributePoints})</button>` : '';
+
+            container.innerHTML = `
+                <div class="flex flex-col h-full space-y-3">
+                    <div class="flex justify-between items-center border-b-2 border-amber-500 pb-2">
+                        <h2 class="text-2xl font-bold truncate pr-2">${name}</h2>
+                        <div class="flex items-center space-x-3 flex-shrink-0">
+                            <span class="text-lg font-bold">Lvl ${level}</span>
+                            ${timeIcon}
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-2">
+                         <div>
+                            <div class="flex justify-between text-xs mb-1 text-gray-400"><span>CREDITS</span><span class="text-green-400 font-bold">${gameState.credits} cr</span></div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1 text-gray-400"><span>HEALTH</span><span>${stats.HP} / ${stats.MaxHP}</span></div>
+                            <div class="w-full bg-gray-700 rounded-full h-2.5"><div class="bg-red-600 h-2.5 rounded-full" style="width: ${(stats.HP / stats.MaxHP) * 100}%"></div></div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1 text-gray-400"><span>EXPERIENCE</span><span>${xp} / ${xpToNextLevel}</span></div>
+                            <div class="w-full bg-gray-700 rounded-full h-2.5"><div class="bg-purple-600 h-2.5 rounded-full" style="width: ${xpPercent}%"></div></div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2">
+                        <h3 class="text-xs text-gray-400 mb-2 font-bold tracking-wider">S.P.E.C.I.A.L.</h3>
+                        <div class="flex flex-col space-y-2">
+                            ${statsHtml}
+                        </div>
+                    </div>
+                    
+                    <div class="flex-grow flex flex-col justify-end">
+                        <div class="border-t border-gray-700 pt-2 mt-2">
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm font-bold text-gray-400">DEFENSE</span>
+                                <span class="text-xl font-bold">${stats.defense}</span>
+                            </div>
+                        </div>
+                        ${levelUpButton}
+                        <button id="save-game-btn" class="game-button w-full mt-2 bg-blue-700 hover:bg-blue-600 text-white font-bold py-1.5 rounded text-sm">Save Game to HTML</button>
+                    </div>
+                </div>
+            `;
+            if (attributePoints > 0) {
+                 document.getElementById('level-up-btn').onclick = () => {
+                     gameState.screen = 'levelUp';
+                     render();
+                 };
+            }
+             document.getElementById('save-game-btn').onclick = saveGameToHtml;
+        }
+        
+        function updateInteractivePanel() {
+            const container = document.getElementById('interactive-panel');
+            if (!container) return;
+
+            const { activeTab, selectedInventoryId, selectedQuestId, selectedCompanionId } = gameState.ui;
+
+            let listContent = '';
+            let detailContent = '';
+            
+            switch (activeTab) {
+                case 'inventory':
+                    listContent = gameState.inventory.length > 0
+                        ? gameState.inventory.map(item => `<div class="interactive-list-item ${selectedInventoryId === item.id ? 'selected' : ''}" data-id="${item.id}">${item.name} ${item.quantity > 1 ? `(x${item.quantity})` : ''}</div>`).join('')
+                        : '<div class="p-3 text-gray-500">Inventory is empty.</div>';
+                    
+                    const selectedItem = gameState.inventory.find(i => i.id === selectedInventoryId);
+                    if (selectedItem) {
+                        detailContent = `
+                            <h3 class="text-lg font-bold text-amber-400">${selectedItem.name}</h3>
+                            <p class="text-gray-400 text-sm mt-1">${selectedItem.description}</p>
+                            <p class="text-xs text-gray-500 mt-2">Value: ${selectedItem.value} credits</p>
+                        `;
+                    } else {
+                        detailContent = `<div class="text-center text-gray-500">Select an item to see details.</div>`;
+                    }
+                    break;
+                case 'quests':
+                     const activeQuests = Object.values(gameState.quests).filter(q => !q.completed);
+                     listContent = activeQuests.length > 0
+                        ? activeQuests.map(q => `<div class="interactive-list-item ${selectedQuestId === q.id ? 'selected' : ''}" data-id="${q.id}">${quests[q.id].name}</div>`).join('')
+                        : '<div class="p-3 text-gray-500">No active quests.</div>';
+
+                     const selectedQuestData = selectedQuestId ? quests[selectedQuestId] : null;
+                     const selectedQuestState = selectedQuestId ? gameState.quests[selectedQuestId] : null;
+                     if (selectedQuestData && selectedQuestState) {
+                        detailContent = `
+                            <h3 class="text-lg font-bold text-amber-400">${selectedQuestData.name}</h3>
+                            <p class="text-gray-300 mt-2">${selectedQuestData.stages[selectedQuestState.stage].description}</p>
+                        `;
+                     } else {
+                        detailContent = `<div class="text-center text-gray-500">Select a quest to see details.</div>`;
+                     }
+                    break;
+                case 'companions':
+                    listContent = gameState.companions.length > 0
+                        ? gameState.companions.map(c => `<div class="interactive-list-item ${selectedCompanionId === c.id ? 'selected' : ''}" data-id="${c.id}">${c.name}</div>`).join('')
+                        : '<div class="p-3 text-gray-500">You are traveling alone.</div>';
+                    
+                    const selectedCompanion = gameState.companions.find(c => c.id === selectedCompanionId);
+                     if (selectedCompanion) {
+                         const weapon = selectedCompanion.equipped.weapon ? items[selectedCompanion.equipped.weapon] : { name: 'Unarmed' };
+                         const armor = selectedCompanion.equipped.armor ? items[selectedCompanion.equipped.armor] : { name: 'No Armor' };
+                        detailContent = `
+                            <h3 class="text-lg font-bold text-amber-400">${selectedCompanion.name}</h3>
+                            <p class="text-gray-400 text-sm mt-1 mb-3">${selectedCompanion.description}</p>
+                            <div class="text-sm">HP: ${selectedCompanion.stats.HP}/${selectedCompanion.stats.MaxHP}</div>
+                            <div class="text-sm">Weapon: ${weapon.name}</div>
+                            <div class="text-sm">Armor: ${armor.name}</div>
+                        `;
+                     } else {
+                        detailContent = `<div class="text-center text-gray-500">Select a companion to see details.</div>`;
+                     }
+                    break;
+            }
+
+            container.innerHTML = `
+                <div class="flex border-b border-gray-700">
+                    <button class="flex-1 py-2 text-sm interactive-tab-button ${activeTab === 'inventory' ? 'active' : ''}" data-tab="inventory">Inventory</button>
+                    <button class="flex-1 py-2 text-sm interactive-tab-button ${activeTab === 'quests' ? 'active' : ''}" data-tab="quests">Quests</button>
+                    <button class="flex-1 py-2 text-sm interactive-tab-button ${activeTab === 'companions' ? 'active' : ''}" data-tab="companions">Party</button>
+                </div>
+                <div class="flex-grow flex min-h-0">
+                    <div class="w-2/5 border-r border-gray-700 overflow-y-auto custom-scrollbar">${listContent}</div>
+                    <div class="w-3/5 p-3 flex flex-col justify-center">${detailContent}</div>
+                </div>
+            `;
+            
+            container.querySelectorAll('.interactive-tab-button').forEach(btn => {
+                btn.onclick = () => {
+                    gameState.ui.activeTab = btn.dataset.tab;
+                    updateInteractivePanel();
+                };
+            });
+            
+            container.querySelectorAll('.interactive-list-item').forEach(item => {
+                item.onclick = () => {
+                    if (activeTab === 'inventory') gameState.ui.selectedInventoryId = item.dataset.id;
+                    if (activeTab === 'quests') gameState.ui.selectedQuestId = item.dataset.id;
+                    if (activeTab === 'companions') gameState.ui.selectedCompanionId = item.dataset.id;
+                    updateInteractivePanel();
+                };
+            });
+        }
+        
+        async function renderDialogueModal() {
+            const modalState = gameState.modal;
+            if (!modalState || modalState.type !== 'dialogue') return;
+
+            const npc = npcs[modalState.npcId];
+            const node = npc.dialogue[modalState.currentNodeId];
+
+            let container = document.getElementById('modal-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'modal-container';
+                document.body.appendChild(container);
+            }
+            
+            container.innerHTML = `
+                <div class="dialogue-modal-backdrop">
+                    <div class="dialogue-layout-container">
+                        <div class="dialogue-log-pane">
+                            <h3 class="dialogue-log-header">Game Log</h3>
+                            <div id="dialogue-log-content" class="custom-scrollbar"></div>
+                        </div>
+                        <div class="dialogue-modal-content">
+                            <div class="dialogue-portrait-container">
+                            </div>
+                            <div class="dialogue-main">
+                                <h2 class="text-2xl font-bold text-amber-400 mb-2">${npc.name}</h2>
+                                <div id="dialogue-npc-text" class="custom-scrollbar"></div>
+                                <div id="dialogue-choices" class="custom-scrollbar"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            const dialogueLogContent = document.getElementById('dialogue-log-content');
+            if (dialogueLogContent) {
+                dialogueLogContent.innerHTML = '';
+                const recentLogs = gameState.log.slice(-15);
+                recentLogs.forEach(entry => {
+                    const el = document.createElement('div');
+                    if (entry.className) el.className = entry.className;
+                    el.innerHTML = entry.message;
+                    dialogueLogContent.appendChild(el);
+                });
+                dialogueLogContent.scrollTop = dialogueLogContent.scrollHeight;
+            }
+            
+            const textEl = document.getElementById('dialogue-npc-text');
+            const choicesEl = document.getElementById('dialogue-choices');
+            
+            textEl.innerHTML = '';
+            choicesEl.innerHTML = '';
+
+            let npcText = node.npcText || '';
+            if (node.reactions) {
+                const reaction = node.reactions.find(r => checkConditions([r.condition]));
+                if (reaction) {
+                    npcText = `${reaction.npcText} ${npcText}`;
+                }
+            }
+
+            await typeMessageIntoElement(textEl, npcText, 'text-gray-200');
+
+            if (node.playerChoices && node.playerChoices.length > 0) {
+                 node.playerChoices.filter(c => !c.condition || checkConditions([c.condition])).forEach(choice => {
+                    const button = document.createElement('button');
+                    button.className = 'dialogue-choice-button';
+                    button.innerHTML = choice.text;
+                    button.onclick = () => handleDialogueChoice(choice);
+                    choicesEl.appendChild(button);
+                });
+            } else if (!node.action) { // Auto-end if no choices and no action
+                setTimeout(closeModal, 1500);
+            }
+
+            if (node.action) {
+                await processDialogueAction(node.action);
+            }
+        }
+        
+        async function typeMessageIntoElement(element, message, className) {
+             return new Promise(resolve => {
+                if (!element) {
+                    resolve();
+                    return;
+                }
+                const entry = document.createElement('div');
+                entry.className = className;
+                element.appendChild(entry);
+
+                let i = 0;
+                const speed = 10;
+
+                function type() {
+                    if (i < message.length) {
+                        entry.innerHTML += message.charAt(i);
+                        i++;
+                        element.scrollTop = element.scrollHeight;
+                        setTimeout(type, speed);
+                    } else {
+                        resolve();
+                    }
+                }
+                type();
+            });
+        }
+        
+        function renderVendorModal() {
+            const modalState = gameState.modal;
+            if (!modalState || modalState.type !== 'vendor') return;
+            
+            const vendorData = vendors[modalState.vendorId];
+            const { activeTab, selectedItemId } = modalState;
+
+            let container = document.getElementById('modal-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'modal-container';
+                document.body.appendChild(container);
+            }
+            
+            const itemsToList = activeTab === 'buy'
+                ? vendorData.inventory.map(id => items[id])
+                : gameState.inventory.filter(i => i.type !== 'quest');
+
+            const selectedItem = items[selectedItemId];
+            
+            container.innerHTML = `
+                <div class="vendor-modal-backdrop">
+                    <div class="vendor-modal-content">
+                        <div class="vendor-header">
+                            <h2 class="text-3xl font-title text-amber-400">${vendorData.name}</h2>
+                            <p class="text-lg text-gray-300">Your Credits: <span class="text-green-400 font-bold">${gameState.credits}</span></p>
+                            <button id="close-vendor-btn" class="absolute top-2 right-2 text-gray-400 hover:text-white text-3xl">&times;</button>
+                        </div>
+                        <div class="vendor-main">
+                            <div class="vendor-item-list">
+                                <div class="vendor-tabs">
+                                    <div class="vendor-tab ${activeTab === 'buy' ? 'active' : ''}" data-tab="buy">Buy</div>
+                                    <div class="vendor-tab ${activeTab === 'sell' ? 'active' : ''}" data-tab="sell">Sell</div>
+                                </div>
+                                <div class="vendor-item-list-content custom-scrollbar">
+                                    ${itemsToList.map(item => {
+                                        const price = activeTab === 'buy' ? item.value : Math.floor(item.value / 2);
+                                        const canAfford = gameState.credits >= price;
+                                        const cantAffordClass = activeTab === 'buy' && !canAfford ? 'cant-afford' : '';
+                                        return `<div class="vendor-item-entry ${selectedItemId === item.id ? 'selected' : ''} ${cantAffordClass}" data-id="${item.id}">
+                                                    <span>${item.name}</span>
+                                                    <span class="text-green-400">${price} cr</span>
+                                                </div>`;
+                                    }).join('') || `<div class="p-4 text-center text-gray-500">Nothing to show.</div>`}
+                                </div>
+                            </div>
+                            <div class="vendor-item-detail">
+                                ${selectedItem ? `
+                                    <h3 class="text-2xl font-bold text-amber-300 mb-2">${selectedItem.name}</h3>
+                                    <p class="text-center text-gray-300 mb-4">${selectedItem.description}</p>
+                                    <button id="trade-action-btn" class="game-button bg-green-600 hover:bg-green-500 text-white font-bold py-3 px-12 rounded text-lg">
+                                        ${activeTab === 'buy' ? `Buy for ${selectedItem.value}` : `Sell for ${Math.floor(selectedItem.value / 2)}`}
+                                    </button>
+                                ` : `
+                                    <p class="text-gray-500 text-lg">Select an item to see details.</p>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('close-vendor-btn').onclick = closeModal;
+
+            container.querySelectorAll('.vendor-tab').forEach(tab => {
+                tab.onclick = () => {
+                    gameState.modal.activeTab = tab.dataset.tab;
+                    gameState.modal.selectedItemId = null; 
+                    renderVendorModal();
+                };
+            });
+            
+            container.querySelectorAll('.vendor-item-entry').forEach(entry => {
+                entry.onclick = () => {
+                    if (!entry.classList.contains('cant-afford')) {
+                        gameState.modal.selectedItemId = entry.dataset.id;
+                        renderVendorModal();
+                    }
+                };
+            });
+            
+            const tradeBtn = document.getElementById('trade-action-btn');
+            if (tradeBtn && selectedItem) {
+                if (activeTab === 'buy') {
+                    if (gameState.credits < selectedItem.value) {
+                        tradeBtn.disabled = true;
+                    }
+                    tradeBtn.onclick = () => {
+                        gameState.credits -= selectedItem.value;
+                        addItem(selectedItem.id, 1, false);
+                        gameState.modal.selectedItemId = null;
+                        renderVendorModal();
+                        updateCharacterSheet();
+                    };
+                } else {
+                    tradeBtn.onclick = () => {
+                        gameState.credits += Math.floor(selectedItem.value / 2);
+                        removeItem(selectedItem.id, 1);
+                        gameState.modal.selectedItemId = null;
+                        renderVendorModal();
+                        updateCharacterSheet();
+                    };
+                }
+            }
+        }
+        
+        function renderLevelUpScreen(container) {
+            let tempStats = { ...gameState.character.stats };
+            let pointsToSpend = gameState.character.attributePoints;
+
+            const updateUI = () => {
+                let statsHtml = AllStats.map(stat => `
+                    <div class="flex items-center justify-between p-2 bg-gray-800 rounded">
+                        <span class="text-xl font-bold text-amber-400">${specialNames[stat]}</span>
+                        <div class="flex items-center gap-4">
+                            <button class="bg-red-600 px-2 rounded disabled:opacity-50" data-stat="${stat}" data-amount="-1" ${tempStats[stat] <= gameState.character.stats[stat] ? 'disabled' : ''}>-</button>
+                            <span class="text-xl w-8 text-center">${tempStats[stat]}</span>
+                            <button class="bg-green-600 px-2 rounded disabled:opacity-50" data-stat="${stat}" data-amount="1" ${pointsToSpend === 0 ? 'disabled' : ''}>+</button>
+                        </div>
+                    </div>
+                `).join('');
+
+                container.innerHTML = `
+                    <div id="levelup-container" class="flex flex-col items-center justify-center h-full p-4">
+                        <div class="bg-gray-900 p-8 rounded-lg border-2 border-amber-500 w-full max-w-md animate-fade-in">
+                            <h1 class="text-4xl font-title text-center text-green-400 mb-4">Level Up!</h1>
+                            <p class="text-center text-lg mb-6">You have <span id="points-display" class="font-bold text-xl text-white">${pointsToSpend}</span> attribute points to spend.</p>
+                            <div class="space-y-3">
+                                ${statsHtml}
+                            </div>
+                            <div class="flex justify-between mt-8">
+                                <button id="cancel-levelup" class="game-button bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-6 rounded">Cancel</button>
+                                <button id="confirm-levelup" class="game-button bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-6 rounded" ${pointsToSpend > 0 ? 'disabled' : ''}>Confirm</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                container.querySelectorAll('button[data-stat]').forEach(btn => {
+                    btn.onclick = () => {
+                        const stat = btn.dataset.stat;
+                        const amount = parseInt(btn.dataset.amount);
+                        if (amount > 0 && pointsToSpend > 0) {
+                            tempStats[stat]++;
+                            pointsToSpend--;
+                        } else if (amount < 0 && tempStats[stat] > gameState.character.stats[stat]) {
+                            tempStats[stat]--;
+                            pointsToSpend++;
+                        }
+                        updateUI();
+                    };
+                });
+
+                document.getElementById('confirm-levelup').onclick = () => {
+                    gameState.character.stats = tempStats;
+                    gameState.character.attributePoints = pointsToSpend;
+                    gameState.character.stats.MaxHP = 50 + (gameState.character.stats.E * 5);
+                    gameState.character.stats.HP = gameState.character.stats.MaxHP;
+                    
+                    gameState.screen = 'game';
+                    render();
+                };
+
+                document.getElementById('cancel-levelup').onclick = () => {
+                    gameState.screen = 'game';
+                    render();
+                };
+            };
+            
+            updateUI();
+        }
+
+        // --- NEW COMBAT SYSTEM ---
+        async function startCombat(enemyId) {
+            if (gameState.modal) await closeModal();
+            
+            const mainEnemyData = JSON.parse(JSON.stringify(enemies[enemyId]));
+            
+            const playerCombatant = {
+                id: 'player',
+                name: gameState.character.name,
+                stats: { ...gameState.character.stats },
+                equipped: { ...gameState.character.equipped },
+                isPlayer: true
+            };
+            
+            const companionCombatants = gameState.companions.map(c => ({
+                id: c.id,
+                name: c.name,
+                stats: { ...c.stats },
+                equipped: { ...c.equipped },
+                isCompanion: true
+            }));
+            
+            const enemyCombatants = [
+                { ...mainEnemyData, isEnemy: true, uniqueId: `${mainEnemyData.id}_0` }
+            ];
+            
+            if (mainEnemyData.allies) {
+                mainEnemyData.allies.forEach((allyId, index) => {
+                    const allyData = JSON.parse(JSON.stringify(enemies[allyId]));
+                    enemyCombatants.push({ ...allyData, isEnemy: true, uniqueId: `${allyId}_${index + 1}` });
+                });
+            }
+            
+            const allCombatants = [playerCombatant, ...companionCombatants, ...enemyCombatants];
+            
+            combatState = {
+                enemyId: enemyId,
+                turn: 0,
+                combatants: allCombatants.sort((a, b) => b.stats.A - a.stats.A),
+                log: [],
+                playerTurn: false
+            };
+            
+            gameState.modal = { type: 'combat' };
+            await renderCombatModal();
+            await addToCombatLog(`Combat has started!`, 'text-yellow-400');
+            setTimeout(processNextCombatTurn, 500);
+        }
+
+        async function processNextCombatTurn() {
+            if (!combatState) return;
+
+            const activeCombatant = combatState.combatants[combatState.turn % combatState.combatants.length];
+
+            // Skip defeated combatants
+            if (activeCombatant.stats.HP <= 0) {
+                combatState.turn++;
+                processNextCombatTurn();
+                return;
+            }
+
+            combatState.playerTurn = false;
+            await renderCombatModal(); // Update for active turn glow
+
+            if (activeCombatant.isPlayer) {
+                combatState.playerTurn = true;
+                await renderCombatModal(); // Re-render to show action buttons
+                await addToCombatLog("Your turn.", "text-green-400 font-bold");
+            } else {
+                setTimeout(() => executeNpcTurn(activeCombatant), 1000);
+            }
+        }
+        
+        async function executeNpcTurn(attacker) {
+            const isEnemy = attacker.isEnemy;
+            const potentialTargets = combatState.combatants.filter(c => 
+                c.stats.HP > 0 && (isEnemy ? (c.isPlayer || c.isCompanion) : c.isEnemy)
+            );
+
+            if (potentialTargets.length === 0) {
+                 // Should be caught by win/loss check, but as a fallback.
+                return;
+            }
+
+            const target = getRandomElement(potentialTargets);
+            await executeAttack(attacker, target);
+            
+            setTimeout(() => {
+                combatState.turn++;
+                processNextCombatTurn();
+            }, 1200);
+        }
+
+        async function executeAttack(attacker, target) {
+            const weaponId = attacker.equipped.weapon;
+            const weapon = weaponId ? items[weaponId] : { name: 'fists', damage: 1 };
+            
+            let damage = Math.max(1, (weapon.damage || 1) + Math.floor(attacker.stats.S / 2) - (target.stats.defense || 0));
+            
+            target.stats.HP = Math.max(0, target.stats.HP - damage);
+
+            await renderCombatModal(); // Update health bars immediately
+            
+            await addToCombatLog(`${attacker.name} attacks ${target.name} with ${weapon.name} for ${damage} damage!`);
+
+            if (target.stats.HP <= 0) {
+                await addToCombatLog(`${target.name} has been defeated!`, 'text-red-500');
+            }
+
+            checkCombatEnd();
+        }
+
+        function checkCombatEnd() {
+            const livingPlayerTeam = combatState.combatants.filter(c => (c.isPlayer || c.isCompanion) && c.stats.HP > 0);
+            const livingEnemies = combatState.combatants.filter(c => c.isEnemy && c.stats.HP > 0);
+
+            if (livingEnemies.length === 0) {
+                endCombat(true);
+            } else if (livingPlayerTeam.length === 0) {
+                endCombat(false);
+            }
+        }
+        
+        async function endCombat(isVictory) {
+            if (!combatState) return;
+
+            const originalEnemyId = combatState.enemyId;
+            const enemyData = enemies[originalEnemyId];
+
+            const closeCombatPromise = new Promise(resolve => {
+                setTimeout(() => {
+                    combatState = null;
+                    closeModal();
+                    resolve();
+                }, 2000);
+            });
+
+            if (isVictory) {
+                await addToCombatLog("VICTORY!", "text-green-400 text-xl font-bold");
+                
+                let totalXp = 0;
+                let totalLoot = [];
+                combatState.combatants.filter(c => c.isEnemy).forEach(enemy => {
+                    totalXp += enemy.xpValue || 0;
+                    if (enemy.loot) totalLoot.push(...enemy.loot);
+                });
+                
+                if (totalXp > 0) await addXP(totalXp);
+                for (const itemId of totalLoot) {
+                    await addItem(itemId, 1, true);
+                }
+                
+                if (enemyData.victoryAction) {
+                    await processDialogueAction(enemyData.victoryAction);
+                }
+                
+                await closeCombatPromise;
+                
+                // Special post-Teemo logic
+                if (originalEnemyId === 'teemo') {
+                    locations['swoop_garage'].npcs = locations['swoop_garage'].npcs.filter(id => id !== 'teemo');
+                    await typeMessage("A figure emerges from the shadows of the garage...", "text-gray-400 italic");
+                    await startDialogue('kaelen_intro');
+                }
+            } else {
+                 await addToCombatLog("DEFEAT...", "text-red-500 text-xl font-bold");
+                 await closeCombatPromise;
+                 gameState.screen = 'game_over';
+                 render();
+            }
+        }
+
+        async function renderCombatModal() {
+            if (!gameState.modal || gameState.modal.type !== 'combat') return;
+
+            let container = document.getElementById('modal-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'modal-container';
+                document.body.appendChild(container);
+            }
+
+            const activeTurnId = combatState.combatants[combatState.turn % combatState.combatants.length].uniqueId || 'player';
+            
+            const renderCombatant = (c, type) => {
+                const isActive = (c.uniqueId || c.id) === activeTurnId;
+                return `
+                <div class="combat-status-display ${type} ${isActive ? 'active-turn' : ''}">
+                    <h4 class="font-bold ${type === 'enemy' ? 'text-red-400' : 'text-blue-300'}">${c.name}</h4>
+                    <div class="text-sm">HP: ${c.stats.HP} / ${c.stats.MaxHP}</div>
+                    <div class="w-full bg-gray-700 rounded-full h-1.5 mt-1"><div class="bg-red-600 h-1.5 rounded-full" style="width: ${ (c.stats.HP / c.stats.MaxHP) * 100}%"></div></div>
+                </div>`;
+            };
+
+            const playerTeam = combatState.combatants.filter(c => c.isPlayer || c.isCompanion);
+            const enemyTeam = combatState.combatants.filter(c => c.isEnemy);
+            
+            container.innerHTML = `
+                <div class="combat-modal-backdrop">
+                    <div class="combat-modal-content">
+                        ${playerTeam.map(c => renderCombatant(c, c.isPlayer ? 'player' : 'companion')).join('')}
+                        ${enemyTeam.map(c => renderCombatant(c, 'enemy')).join('')}
+                        
+                        <div id="combat-log" class="combat-log-container custom-scrollbar">
+                           ${combatState.log.map(l => `<div class="${l.className}">${l.message}</div>`).join('')}
+                        </div>
+                        
+                        <div class="combat-action-bar">
+                            ${combatState.playerTurn ? `
+                                <button class="game-button bg-red-600 hover:bg-red-500 text-white font-bold py-3 px-6 rounded" id="combat-attack-btn">Attack</button>
+                                <button class="game-button bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-6 rounded" id="combat-item-btn">Item</button>
+                                <button class="game-button bg-gray-600 hover:bg-gray-500 text-white font-bold py-3 px-6 rounded" id="combat-flee-btn">Flee</button>
+                            ` : `<p class="text-gray-400">Waiting for action...</p>`}
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            const logEl = document.getElementById('combat-log');
+            if(logEl) logEl.scrollTop = logEl.scrollHeight;
+
+            if (combatState.playerTurn) {
+                document.getElementById('combat-attack-btn').onclick = async () => {
+                    const livingEnemies = combatState.combatants.filter(c => c.isEnemy && c.stats.HP > 0);
+                    if (livingEnemies.length > 0) {
+                        const player = combatState.combatants.find(c => c.isPlayer);
+                        // For now, attack the first living enemy. Can be expanded to allow targeting.
+                        await executeAttack(player, livingEnemies[0]);
+                        combatState.playerTurn = false;
+                        await renderCombatModal();
+                         setTimeout(() => {
+                            combatState.turn++;
+                            processNextCombatTurn();
+                        }, 1200);
+                    }
+                };
+                // Placeholder for item/flee
+                 document.getElementById('combat-item-btn').onclick = () => addToCombatLog("Item use not implemented yet.", "text-yellow-400");
+                 document.getElementById('combat-flee-btn').onclick = () => addToCombatLog("You can't flee from this fight!", "text-yellow-400");
+            }
+        }
+        
+        async function startHoloNet() {
+             gameState.modal = {
+                type: 'holonet',
+                selectedStoryId: null
+            };
+            await renderHoloNetModal();
+        }
+        
+        async function renderHoloNetModal() {
+            const modalState = gameState.modal;
+            if (!modalState || modalState.type !== 'holonet') return;
+
+            let container = document.getElementById('modal-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'modal-container';
+                document.body.appendChild(container);
+            }
+            
+            const selectedStory = holonetStories[modalState.selectedStoryId];
+            
+            container.innerHTML = `
+                <div class="holonet-modal-backdrop">
+                    <div class="holonet-modal-content">
+                        <div class="holonet-header">
+                            <h2 class="text-3xl font-title text-cyan-300">HoloNet News Feed</h2>
+                            <button id="close-holonet-btn" class="absolute top-2 right-2 text-gray-400 hover:text-white text-3xl">&times;</button>
+                        </div>
+                        <div class="holonet-main">
+                            <div class="holonet-story-list custom-scrollbar">
+                                ${gameState.holonetNews.map(storyId => {
+                                    const story = holonetStories[storyId];
+                                    return `<div class="holonet-story-entry ${modalState.selectedStoryId === story.id ? 'selected' : ''}" data-id="${story.id}">
+                                                <h4 class="font-bold text-cyan-200">${story.headline}</h4>
+                                            </div>`;
+                                }).reverse().join('')}
+                            </div>
+                            <div class="holonet-story-detail custom-scrollbar">
+                                ${selectedStory ? `
+                                    <h3 class="text-2xl font-bold text-cyan-200 mb-4">${selectedStory.headline}</h3>
+                                    <p class="whitespace-pre-wrap leading-relaxed">${selectedStory.content}</p>
+                                ` : `
+                                    <p class="text-gray-500 text-lg text-center mt-8">Select a story to read.</p>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('close-holonet-btn').onclick = closeModal;
+            
+            container.querySelectorAll('.holonet-story-entry').forEach(entry => {
+                entry.onclick = () => {
+                    modalState.selectedStoryId = entry.dataset.id;
+                    renderHoloNetModal();
+                };
+            });
+        }
+        
+        // --- Event Listeners and Init ---
+        window.addEventListener('load', initGame);
+    </script>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
